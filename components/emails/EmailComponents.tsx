@@ -1,46 +1,8 @@
 import * as React from "react";
 import { Button, Section, Text, Link } from "@react-email/components";
+import { emailTheme } from "./theme";
 
-// Design tokens (matching EmailLayout and app/globals.css)
-const colors = {
-  primary: "#3b82f6", // blue-500 — matches --color-primary in app/globals.css
-  primaryHover: "#2563eb", // blue-600 — matches --color-primary-hover
-  secondary: "#EF4444", // red-500
-  secondaryHover: "#DC2626", // red-600
-  background: "#FFFFFF",
-  surface: "#F9FAFB", // gray-50
-  text: "#111827", // gray-900
-  textSecondary: "#6B7280", // gray-500
-  textMuted: "#9CA3AF", // gray-400
-  border: "#E5E7EB", // gray-200
-};
-
-const fonts = {
-  family: '"Inter", "Helvetica Neue", Arial, sans-serif',
-  size: {
-    xs: "12px",
-    sm: "14px",
-    base: "16px",
-    lg: "18px",
-    xl: "20px",
-    "2xl": "24px",
-  },
-  weight: {
-    normal: "400",
-    medium: "500",
-    semibold: "600",
-    bold: "700",
-  },
-};
-
-const spacing = {
-  xs: "8px",
-  sm: "12px",
-  md: "16px",
-  lg: "20px",
-  xl: "24px",
-  "2xl": "32px",
-};
+const { colors, fonts, spacing } = emailTheme;
 
 export interface EmailButtonProps {
   href: string;
@@ -87,18 +49,18 @@ export const EmailButton: React.FC<EmailButtonProps> = ({
   const variantStyles = {
     primary: {
       backgroundColor: colors.primary,
-      color: colors.background,
+      color: colors.surface,
       border: `1px solid ${colors.primary}`,
     },
     secondary: {
-      backgroundColor: colors.secondary,
-      color: colors.background,
-      border: `1px solid ${colors.secondary}`,
+      backgroundColor: colors.accent,
+      color: colors.surface,
+      border: `1px solid ${colors.accent}`,
     },
     outline: {
       backgroundColor: "transparent",
-      color: colors.primary,
-      border: `1px solid ${colors.primary}`,
+      color: colors.text,
+      border: `1px solid ${colors.border}`,
     },
   };
 

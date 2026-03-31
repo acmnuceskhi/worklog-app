@@ -6,6 +6,8 @@ import {
   EmailText,
   EmailDivider,
 } from "./EmailComponents";
+import { getEmailAppBaseUrl } from "@/lib/email/utils";
+import { emailTheme } from "./theme";
 
 export interface EmailVerificationEmailProps {
   recipientName?: string;
@@ -22,8 +24,11 @@ export const EmailVerificationEmail: React.FC<EmailVerificationEmailProps> = ({
   recipientEmail,
   verificationUrl,
   expiresAt,
-  appUrl = "https://worklog-app.com",
+  appUrl,
 }) => {
+  const { colors } = emailTheme;
+  const resolvedAppUrl = appUrl ?? getEmailAppBaseUrl();
+
   const title = "Confirm your email address";
   const previewText = "Verify your email to start using Worklog App";
 
@@ -63,17 +68,17 @@ export const EmailVerificationEmail: React.FC<EmailVerificationEmailProps> = ({
       {/* What happens next */}
       <EmailSection
         style={{
-          backgroundColor: "#F0FDF4",
-          border: "1px solid #BBF7D0",
+          backgroundColor: colors.surfaceInfo,
+          border: `1px solid ${colors.border}`,
           borderRadius: "6px",
           padding: "12px 16px",
           marginBottom: "16px",
         }}
       >
-        <EmailText size="sm" style={{ margin: 0, color: "#166534" }}>
+        <EmailText size="sm" style={{ margin: 0, color: colors.text }}>
           <strong>After verifying your email you can:</strong>
         </EmailText>
-        <EmailText size="sm" style={{ marginTop: "4px", color: "#166534" }}>
+        <EmailText size="sm" style={{ marginTop: "4px", color: colors.text }}>
           • Accept team and organization invitations
           <br />
           • Create and submit worklogs
@@ -118,8 +123,8 @@ export const EmailVerificationEmail: React.FC<EmailVerificationEmailProps> = ({
       <EmailSection style={{ marginTop: "8px" }}>
         <EmailText size="sm" color="textMuted">
           Need help?{" "}
-          <a href={`${appUrl}/support`} style={{ color: "#10B981" }}>
-            Contact support
+          <a href={resolvedAppUrl} style={{ color: colors.primary }}>
+            Open Worklog App
           </a>
           .
         </EmailText>

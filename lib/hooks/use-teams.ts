@@ -319,22 +319,58 @@ export const useInviteTeamMember = () => {
     mutationFn: async ({
       teamId,
       email,
+      emails,
     }: {
       teamId: string;
-      email: string;
+      email?: string;
+      emails?: string[];
     }) => {
+      const normalizedEmails = Array.from(
+        new Set(
+          (emails ?? (email ? [email] : []))
+            .map((e) => e.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      );
+
+      if (normalizedEmails.length === 0) {
+        throw new Error("Please provide at least one email address");
+      }
+
       const response = await fetch(`/api/teams/${teamId}/invite`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyToken,
         },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ emails: normalizedEmails }),
       });
+
       if (!response.ok) {
-        throw new Error("Failed to send invitation");
+        const errorBody = await response.json().catch(() => null);
+        const details =
+          errorBody?.invalidEmails?.length > 0
+            ? ` (${errorBody.invalidEmails.join(", ")})`
+            : "";
+        throw new Error(
+          `${errorBody?.error ?? errorBody?.message ?? "Failed to send invitation"}${details}`,
+        );
       }
+
       const payload = await response.json();
+
+      // Surface fully failed bulk invitation attempts to callers.
+      // If there are skipped records, callers can still render a meaningful
+      // partial outcome (already invited / accepted).
+      if (
+        payload?.invited === 0 &&
+        payload?.failed > 0 &&
+        (payload?.skipped ?? 0) === 0
+      ) {
+        const firstError = payload?.errors?.[0]?.error;
+        throw new Error(firstError || "Failed to send invitation");
+      }
+
       return payload.data || payload;
     },
     onSuccess: (_, { teamId }) => {

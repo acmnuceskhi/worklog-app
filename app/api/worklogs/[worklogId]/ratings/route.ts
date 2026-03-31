@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   getCurrentUser,
-  isOrganizationOwner,
+  isOrganizationOwnerOrCoOwner,
   unauthorized,
   forbidden,
   notFound,
@@ -67,8 +67,8 @@ export async function POST(
     }
 
     // Parallel: check org ownership + existing rating simultaneously
-    const [isOrgOwner, existingRating] = await Promise.all([
-      isOrganizationOwner(user.id, worklog.team.organizationId),
+    const [canRateAsOrgManager, existingRating] = await Promise.all([
+      isOrganizationOwnerOrCoOwner(user.id, worklog.team.organizationId),
       prisma.rating.findUnique({
         where: {
           worklogId_raterId: {
@@ -79,8 +79,10 @@ export async function POST(
       }),
     ]);
 
-    if (!isOrgOwner) {
-      return forbidden("Only organization owners can rate worklogs");
+    if (!canRateAsOrgManager) {
+      return forbidden(
+        "Only organization owners or co-owners can rate worklogs",
+      );
     }
 
     if (existingRating) {
@@ -164,14 +166,16 @@ export async function GET(
       return forbidden("Cannot view ratings for teams without an organization");
     }
 
-    // Check if user is organization owner
-    const isOrgOwner = await isOrganizationOwner(
+    // Check if user is organization owner/co-owner
+    const canViewRatings = await isOrganizationOwnerOrCoOwner(
       user.id,
       worklog.team.organizationId,
     );
 
-    if (!isOrgOwner) {
-      return forbidden("Only organization owners can view ratings");
+    if (!canViewRatings) {
+      return forbidden(
+        "Only organization owners or co-owners can view ratings",
+      );
     }
 
     const where = { worklogId };

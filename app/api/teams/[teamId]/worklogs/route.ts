@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import {
   isTeamMember,
   isTeamOwner,
-  isOrganizationOwner,
+  isOrganizationOwnerOrCoOwner,
 } from "@/lib/auth-utils";
 import { handleApiError, unauthorized, forbidden } from "@/lib/api-utils";
 import {
@@ -35,7 +35,7 @@ export async function GET(
       isTeamOwner(session.user.id, teamId),
       isTeamMember(session.user.id, teamId),
       teamMeta?.organizationId
-        ? isOrganizationOwner(session.user.id, teamMeta.organizationId)
+        ? isOrganizationOwnerOrCoOwner(session.user.id, teamMeta.organizationId)
         : Promise.resolve(false),
     ]);
 

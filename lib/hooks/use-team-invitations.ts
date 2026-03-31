@@ -7,8 +7,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { useIdempotencyToken } from "./use-idempotency-token";
 
+type HttpError = Error & { status?: number };
+
 export interface TeamInvitation {
   id: string;
+  token: string | null;
   teamId: string;
   userId?: string;
   email: string;
@@ -39,17 +42,37 @@ export const useTeamInvitations = () => {
   return useQuery({
     queryKey: queryKeys.teams.invitations(),
     queryFn: async () => {
-      const response = await fetch("/api/teams/invitations");
+      const response = await fetch("/api/teams/invitations", {
+        cache: "no-store",
+      });
       if (!response.ok) {
         // Handle 401 (Unauthorized) - redirect to login
         if (response.status === 401) {
           window.location.href = "/api/auth/signin";
-          throw new Error("Unauthorized");
+          const error = new Error("Unauthorized") as HttpError;
+          error.status = 401;
+          throw error;
         }
-        throw new Error("Failed to fetch team invitations");
+        const error = new Error(
+          "Failed to fetch team invitations",
+        ) as HttpError;
+        error.status = response.status;
+        throw error;
       }
       const payload = await response.json();
-      return (payload.data || payload) as TeamInvitation[];
+      const invitations = (payload.data || payload) as TeamInvitation[];
+
+      // API already returns only PENDING rows, but locally hide any records
+      // that are past expiresAt while awaiting scheduled EXPIRED cleanup.
+      return invitations.filter((invitation) => {
+        if (!invitation.expiresAt) return true;
+        return new Date(invitation.expiresAt) > new Date();
+      });
+    },
+    retry: (failureCount, error) => {
+      const status = (error as HttpError)?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 2;
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
   });
@@ -64,21 +87,30 @@ export const useAcceptInvitation = () => {
     useIdempotencyToken();
 
   return useMutation({
-    mutationFn: async (invitationId: string) => {
-      const response = await fetch(`/api/invitations/${invitationId}/accept`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyToken,
+    mutationFn: async ({
+      invitationId,
+      invitationToken,
+    }: {
+      invitationId: string;
+      invitationToken: string;
+    }) => {
+      const response = await fetch(
+        `/api/invitations/${invitationToken}/accept`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyToken,
+          },
         },
-      });
+      );
 
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to accept invitation");
       }
 
-      return response.json();
+      return { ...(await response.json()), invitationId };
     },
     onSuccess: () => {
       resetIdempotencyToken();
@@ -104,23 +136,32 @@ export const useRejectInvitation = () => {
     useIdempotencyToken();
 
   return useMutation({
-    mutationFn: async (invitationId: string) => {
-      const response = await fetch(`/api/invitations/${invitationId}/reject`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyToken,
+    mutationFn: async ({
+      invitationId,
+      invitationToken,
+    }: {
+      invitationId: string;
+      invitationToken: string;
+    }) => {
+      const response = await fetch(
+        `/api/invitations/${invitationToken}/reject`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyToken,
+          },
         },
-      });
+      );
 
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to reject invitation");
       }
 
-      return response.json();
+      return { ...(await response.json()), invitationId };
     },
-    onMutate: async (invitationId: string) => {
+    onMutate: async ({ invitationId }) => {
       // Cancel in-flight fetches to prevent them overwriting the optimistic update
       await queryClient.cancelQueries({
         queryKey: queryKeys.teams.invitations(),
@@ -139,7 +180,7 @@ export const useRejectInvitation = () => {
 
       return { previousInvitations };
     },
-    onError: (_error, _invitationId, context) => {
+    onError: (_error, _payload, context) => {
       // Rollback optimistic update if the mutation fails
       if (context?.previousInvitations !== undefined) {
         queryClient.setQueryData(

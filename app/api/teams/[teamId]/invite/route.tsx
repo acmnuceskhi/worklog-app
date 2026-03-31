@@ -4,12 +4,60 @@ import { emailService } from "@/lib/email/service";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { validateRequest, teamInviteMultipleSchema } from "@/lib/validations";
-import { getRateLimitIdentifier, checkRateLimit } from "@/lib/api-utils";
+import {
+  getRateLimitIdentifier,
+  checkRateLimit,
+  handleApiError,
+} from "@/lib/api-utils";
 import { inviteLimiter } from "@/lib/rate-limit";
+import { getInvitationActionUrls } from "@/lib/email/utils";
 import {
   isAllowedEmailDomain,
   ALLOWED_EMAIL_DOMAINS,
 } from "@/lib/config/email-domains";
+
+interface ExistingTeamInvitation {
+  id: string;
+  email: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+  token: string | null;
+  invitedAt: Date;
+  expiresAt: Date | null;
+  userId: string | null;
+}
+
+async function rollbackTeamInvitationState({
+  previousInvitation,
+  currentInvitationId,
+}: {
+  previousInvitation: ExistingTeamInvitation | null;
+  currentInvitationId: string;
+}) {
+  if (previousInvitation) {
+    await prisma.teamMember.update({
+      where: { id: currentInvitationId },
+      data: {
+        status: previousInvitation.status,
+        token: previousInvitation.token,
+        invitedAt: previousInvitation.invitedAt,
+        expiresAt: previousInvitation.expiresAt,
+        userId: previousInvitation.userId,
+      },
+    });
+    return;
+  }
+
+  // Keep the row in a retryable terminal state so future invite attempts can
+  // re-use the same invitation id and deterministic idempotency key.
+  await prisma.teamMember.update({
+    where: { id: currentInvitationId },
+    data: {
+      status: "REJECTED",
+      token: null,
+      expiresAt: null,
+    },
+  });
+}
 
 export async function POST(
   request: NextRequest,
@@ -35,8 +83,25 @@ export async function POST(
     }
     const { emails } = validation.data;
 
+    // Normalize and dedupe incoming emails so a single request cannot send
+    // duplicate invitations to the same recipient.
+    const normalizedEmails = Array.from(
+      new Set(
+        emails
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email.length > 0),
+      ),
+    );
+
+    if (normalizedEmails.length === 0) {
+      return NextResponse.json(
+        { error: "At least one valid email is required" },
+        { status: 400 },
+      );
+    }
+
     // Validate email domains (university only)
-    const invalidEmails = emails.filter(
+    const invalidEmails = normalizedEmails.filter(
       (email) => !isAllowedEmailDomain(email),
     );
     if (invalidEmails.length > 0) {
@@ -80,27 +145,75 @@ export async function POST(
     const results = [];
     const errors = [];
 
-    // Batch: look up all users at once instead of per-email sequential queries
+    // Batch: look up all users and existing member rows at once.
     const existingUsers = await prisma.user.findMany({
-      where: { email: { in: emails } },
+      where: { email: { in: normalizedEmails } },
+    });
+    const existingTeamMembers = await prisma.teamMember.findMany({
+      where: {
+        teamId,
+        email: { in: normalizedEmails },
+      },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        token: true,
+        invitedAt: true,
+        expiresAt: true,
+        userId: true,
+      },
     });
     const userByEmail = new Map(
       existingUsers
         .filter((u): u is typeof u & { email: string } => u.email !== null)
         .map((u) => [u.email, u]),
     );
+    const teamMembershipByEmail = new Map(
+      existingTeamMembers.map((member) => [member.email, member.status]),
+    );
+    const existingInvitationByEmail = new Map(
+      existingTeamMembers.map((member) => [member.email, member]),
+    );
 
     // Process each email invitation
-    for (const email of emails) {
+    for (const email of normalizedEmails) {
+      const previousInvitation = existingInvitationByEmail.get(email) ?? null;
+      let currentInvitationId: string | null = null;
+
       try {
         // Prevent self-invitation
         if (
           session.user.email &&
           email.toLowerCase() === session.user.email.toLowerCase()
         ) {
-          errors.push({
+          results.push({
             email,
-            error: "Unable to invite yourself — you are already the team owner",
+            status: "skipped",
+            reason:
+              "Unable to invite yourself — you are already the team owner",
+          });
+          continue;
+        }
+
+        const existingMemberStatus = teamMembershipByEmail.get(email);
+
+        // Skip if an invite is already pending to avoid duplicate sends.
+        if (existingMemberStatus === "PENDING") {
+          results.push({
+            email,
+            status: "skipped",
+            reason: "A pending invitation already exists for this email",
+          });
+          continue;
+        }
+
+        // Skip if recipient is already an accepted member.
+        if (existingMemberStatus === "ACCEPTED") {
+          results.push({
+            email,
+            status: "skipped",
+            reason: "User is already a team member",
           });
           continue;
         }
@@ -135,11 +248,10 @@ export async function POST(
             expiresAt,
           },
         });
+        currentInvitationId = teamMember.id;
 
-        // Generate accept/reject URLs
-        const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
-        const acceptUrl = `${baseUrl}/api/invitations/${token}/accept`;
-        const rejectUrl = `${baseUrl}/api/invitations/${token}/reject`;
+        // Generate canonical accept/reject URLs for emails
+        const { acceptUrl, rejectUrl } = getInvitationActionUrls(token);
 
         // Send invitation email using standardized service
         const emailResult = await emailService.sendTeamInvitation({
@@ -151,44 +263,90 @@ export async function POST(
           recipientEmail: email,
           recipientName: user?.name ?? undefined,
           organizationName: team.organization?.name,
-          idempotencyToken: token, // unique per send — prevents collision on re-invite
+          inviterEmail: session.user.email ?? undefined,
+          // Deterministic per invitation row: retries of the same logical send
+          // use the same key and avoid duplicate provider-level sends.
+          idempotencyToken: `team-invite-${teamMember.id}`,
         });
 
         if (!emailResult.success) {
+          try {
+            await rollbackTeamInvitationState({
+              previousInvitation,
+              currentInvitationId: teamMember.id,
+            });
+          } catch (rollbackError) {
+            console.error(
+              `Failed to rollback invitation state for ${email}:`,
+              rollbackError,
+            );
+          }
+
           console.error("Failed to send invitation email:", emailResult.error);
+          const errorMessage = emailResult.error || "Email sending failed";
+
+          results.push({
+            email,
+            status: "failed",
+            error: errorMessage,
+          });
+
           errors.push({
             email,
-            error: emailResult.error || "Email sending failed",
+            error: errorMessage,
           });
           continue; // Skip to next email
         }
 
         results.push({
           email,
+          status: "sent",
           teamMemberId: teamMember.id,
           emailId: emailResult.emailId,
         });
       } catch (error) {
+        if (currentInvitationId) {
+          try {
+            await rollbackTeamInvitationState({
+              previousInvitation,
+              currentInvitationId,
+            });
+          } catch (rollbackError) {
+            console.error(
+              `Failed to rollback invitation state for ${email}:`,
+              rollbackError,
+            );
+          }
+        }
+
         console.error(`Failed to invite ${email}:`, error);
+        const errorMessage = "Failed to process invitation";
+        results.push({
+          email,
+          status: "failed",
+          error: errorMessage,
+        });
         errors.push({
           email,
-          error: "Failed to process invitation",
+          error: errorMessage,
         });
       }
     }
 
+    const sentCount = results.filter((r) => r.status === "sent").length;
+    const skippedCount = results.filter((r) => r.status === "skipped").length;
+    const failedCount = results.filter((r) => r.status === "failed").length;
+
     return NextResponse.json({
-      success: results.length > 0,
-      invited: results.length,
-      failed: errors.length,
+      success: sentCount > 0,
+      invited: sentCount,
+      skipped: skippedCount,
+      failed: failedCount,
+      message: `Invitations processed: ${sentCount} sent, ${skippedCount} skipped, ${failedCount} failed`,
       results,
-      errors: errors.length > 0 ? errors : undefined,
+      errors: failedCount > 0 ? errors : undefined,
     });
   } catch (error) {
-    console.error("Team invitation error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    return handleApiError(error);
   }
 }

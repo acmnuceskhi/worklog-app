@@ -36,8 +36,8 @@ import {
 
 interface InvitationCardProps {
   invitation: TeamInvitation;
-  onAccept: (id: string) => void;
-  onReject: (id: string) => void;
+  onAccept: (invitationId: string, invitationToken: string) => void;
+  onReject: (invitationId: string, invitationToken: string) => void;
   isAccepting: boolean;
   isRejecting: boolean;
 }
@@ -121,8 +121,10 @@ function InvitationCard({
             <div className="flex gap-2">
               <Button
                 size="sm"
-                onClick={() => onAccept(invitation.id)}
-                disabled={isAccepting || isRejecting}
+                onClick={() =>
+                  invitation.token && onAccept(invitation.id, invitation.token)
+                }
+                disabled={isAccepting || isRejecting || !invitation.token}
                 className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white border-0 shadow-lg hover:shadow-green-500/25 transition-all duration-200"
                 aria-label={`Accept invitation to ${invitation.team.name}`}
               >
@@ -148,8 +150,10 @@ function InvitationCard({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onReject(invitation.id)}
-                disabled={isAccepting || isRejecting}
+                onClick={() =>
+                  invitation.token && onReject(invitation.id, invitation.token)
+                }
+                disabled={isAccepting || isRejecting || !invitation.token}
                 className="flex-1 dark:border-slate-600 border-gray-300 dark:text-slate-300 text-gray-700 dark:hover:bg-slate-800/50 hover:bg-gray-50 dark:hover:border-slate-500 hover:border-gray-400 transition-all duration-200"
                 aria-label={`Decline invitation to ${invitation.team.name}`}
               >
@@ -184,9 +188,12 @@ export function InvitationsPanel() {
   const acceptInvitation = useAcceptInvitation();
   const rejectInvitation = useRejectInvitation();
 
-  const handleAccept = async (invitationId: string) => {
+  const handleAccept = async (
+    invitationId: string,
+    invitationToken: string,
+  ) => {
     try {
-      await acceptInvitation.mutateAsync(invitationId);
+      await acceptInvitation.mutateAsync({ invitationId, invitationToken });
       toast.success("Invitation Accepted", {
         description: "Welcome to the team!",
         duration: 3000,
@@ -202,9 +209,12 @@ export function InvitationsPanel() {
     }
   };
 
-  const handleReject = async (invitationId: string) => {
+  const handleReject = async (
+    invitationId: string,
+    invitationToken: string,
+  ) => {
     try {
-      await rejectInvitation.mutateAsync(invitationId);
+      await rejectInvitation.mutateAsync({ invitationId, invitationToken });
       toast.success("Invitation Declined", {
         description: "The invitation has been declined.",
         duration: 3000,
@@ -312,11 +322,11 @@ export function InvitationsPanel() {
                   onReject={handleReject}
                   isAccepting={
                     acceptInvitation.isPending &&
-                    acceptInvitation.variables === invitation.id
+                    acceptInvitation.variables?.invitationId === invitation.id
                   }
                   isRejecting={
                     rejectInvitation.isPending &&
-                    rejectInvitation.variables === invitation.id
+                    rejectInvitation.variables?.invitationId === invitation.id
                   }
                 />
               ))

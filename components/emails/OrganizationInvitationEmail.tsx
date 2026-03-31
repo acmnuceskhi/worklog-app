@@ -11,6 +11,7 @@ import {
 export interface OrganizationInvitationEmailProps {
   organizationName: string;
   inviterName: string;
+  inviterEmail?: string;
   acceptUrl: string;
   rejectUrl: string;
   expiresAt: Date;
@@ -23,6 +24,7 @@ export const OrganizationInvitationEmail: React.FC<
 > = ({
   organizationName,
   inviterName,
+  inviterEmail,
   acceptUrl,
   rejectUrl,
   expiresAt,
@@ -81,7 +83,7 @@ export const OrganizationInvitationEmail: React.FC<
 
         <EmailButton
           href={rejectUrl}
-          variant="secondary"
+          variant="outline"
           size="lg"
           style={{ marginBottom: "12px" }}
         >
@@ -101,11 +103,13 @@ export const OrganizationInvitationEmail: React.FC<
         <EmailText size="sm" color="textSecondary" style={{ marginTop: "8px" }}>
           If you have any questions about this invitation or need help getting
           started, please contact{" "}
-          <EmailLink
-            href={`mailto:${inviterName.toLowerCase().replace(" ", ".")}@company.com`}
-          >
-            {inviterName}
-          </EmailLink>{" "}
+          {inviterEmail ? (
+            <EmailLink href={`mailto:${inviterEmail}`}>
+              {inviterEmail}
+            </EmailLink>
+          ) : (
+            <strong>{inviterName}</strong>
+          )}{" "}
           directly.
         </EmailText>
       </EmailSection>
@@ -133,7 +137,7 @@ export const organizationInvitationTemplate = {
     <OrganizationInvitationEmail {...props} />
   ),
   subject: (props: OrganizationInvitationEmailProps) =>
-    `You're invited to lead teams in ${props.organizationName} on Worklog App`,
+    `Invitation: Lead teams in ${props.organizationName} on Worklog App`,
   previewText: (props: OrganizationInvitationEmailProps) =>
     `${props.inviterName} invited you to become a team leader in ${props.organizationName} on Worklog App`,
 };

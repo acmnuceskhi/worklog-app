@@ -10,6 +10,7 @@ export const baseEmailSchema = z.object({
 export const teamInvitationEmailSchema = baseEmailSchema.extend({
   teamName: z.string().min(1, "Team name is required"),
   inviterName: z.string().min(1, "Inviter name is required"),
+  inviterEmail: z.string().email("Invalid inviter email address").optional(),
   acceptUrl: z.string().url("Accept URL must be a valid URL"),
   rejectUrl: z.string().url("Reject URL must be a valid URL"),
   expiresAt: z.date(),
@@ -49,6 +50,7 @@ export const deadlineReminderEmailSchema = baseEmailSchema.extend({
 export const organizationInvitationEmailSchema = baseEmailSchema.extend({
   organizationName: z.string().min(1, "Organization name is required"),
   inviterName: z.string().min(1, "Inviter name is required"),
+  inviterEmail: z.string().email("Invalid inviter email address").optional(),
   acceptUrl: z.string().url("Accept URL must be a valid URL"),
   rejectUrl: z.string().url("Reject URL must be a valid URL"),
   expiresAt: z.date(),

@@ -7,6 +7,8 @@ import {
   EmailLink,
   EmailDivider,
 } from "./EmailComponents";
+import { getEmailAppBaseUrl } from "@/lib/email/utils";
+import { emailTheme } from "./theme";
 
 export interface WorklogReviewEmailProps {
   worklogTitle: string;
@@ -31,6 +33,7 @@ export const WorklogReviewEmail: React.FC<WorklogReviewEmailProps> = ({
   deadline,
   progressStatus,
 }) => {
+  const { colors } = emailTheme;
   const title = `Worklog ready for review: ${worklogTitle}`;
   const previewText = `${reviewerName} requests your review of "${worklogTitle}" from ${teamName}`;
 
@@ -56,6 +59,8 @@ export const WorklogReviewEmail: React.FC<WorklogReviewEmailProps> = ({
     }).format(date);
   };
 
+  const appBaseUrl = getEmailAppBaseUrl();
+
   return (
     <EmailLayout
       title={title}
@@ -77,8 +82,8 @@ export const WorklogReviewEmail: React.FC<WorklogReviewEmailProps> = ({
 
       <EmailSection
         style={{
-          backgroundColor: "#F0FDF4",
-          border: "1px solid #D1FAE5",
+          backgroundColor: colors.surfaceInfo,
+          border: `1px solid ${colors.border}`,
           borderRadius: "6px",
           padding: "16px",
           margin: "16px 0",
@@ -132,12 +137,7 @@ export const WorklogReviewEmail: React.FC<WorklogReviewEmailProps> = ({
       <EmailSection>
         <EmailText size="sm" color="textMuted">
           You can access all team worklogs and reviews from your{" "}
-          <EmailLink
-            href={`${process.env.NEXTAUTH_URL || "http://localhost:3000"}/teams`}
-          >
-            dashboard
-          </EmailLink>
-          .
+          <EmailLink href={`${appBaseUrl}/teams`}>dashboard</EmailLink>.
         </EmailText>
       </EmailSection>
     </EmailLayout>

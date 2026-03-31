@@ -43,7 +43,9 @@ export function OwnersRosterSection({
   const invitationRows = Array.isArray(invitationsData?.data)
     ? invitationsData.data
     : [];
-  const acceptedOwners = invitationRows.filter((i) => i.status === "ACCEPTED");
+  const acceptedOwners = invitationRows.filter(
+    (i) => i.status === "ACCEPTED" && i.role === "CO_OWNER",
+  );
   const originalOwner = invitationsData?.owner ?? null;
 
   const handleRemoveOwner = useCallback(async () => {

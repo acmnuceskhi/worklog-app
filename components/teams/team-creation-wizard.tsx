@@ -101,15 +101,47 @@ export const TeamCreationWizard: React.FC<TeamCreationWizardProps> = ({
 
       const teamId = teamResult.id;
 
-      // Step 2: Send invitations concurrently
+      // Step 2: Send invitations in a single batch request
       if (formValues.inviteEmails && formValues.inviteEmails.length > 0) {
-        const invitePromises = formValues.inviteEmails.map((email) =>
-          inviteMember({ teamId, email }).catch((err) => {
-            console.warn(`Failed to send invitation to ${email}:`, err);
-            return null;
-          }),
-        );
-        await Promise.all(invitePromises);
+        const inviteEmails = formValues.inviteEmails
+          .map((email) => email.trim())
+          .filter(Boolean);
+
+        if (inviteEmails.length > 0) {
+          try {
+            const inviteResult = await inviteMember({
+              teamId,
+              emails: inviteEmails,
+            });
+
+            const sentCount = inviteResult?.invited ?? 0;
+            const skippedCount = inviteResult?.skipped ?? 0;
+            const failedCount = inviteResult?.failed ?? 0;
+
+            if (sentCount === 0 && skippedCount > 0 && failedCount === 0) {
+              toast.info("Team created, no new emails sent", {
+                description: `${skippedCount} email(s) already have pending or accepted team invitations.`,
+              });
+            } else if (failedCount > 0) {
+              toast.warning("Team created, some invites failed", {
+                description: `${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped. You can retry from the team page.`,
+              });
+            } else if (skippedCount > 0) {
+              toast.info("Team created, invitations processed", {
+                description: `${sentCount} sent, ${skippedCount} skipped (already invited).`,
+              });
+            }
+          } catch (inviteError) {
+            const inviteErrorMessage =
+              inviteError instanceof Error
+                ? inviteError.message
+                : "Invitations could not be sent";
+
+            toast.warning("Team created, invitations failed", {
+              description: `${inviteErrorMessage}. You can retry from the team page.`,
+            });
+          }
+        }
       }
 
       toast.success("Team created successfully!", { id: toastId });

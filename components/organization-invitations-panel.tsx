@@ -127,6 +127,9 @@ export function OrganizationInvitationsPanel({
     }
 
     setIsSending(true);
+    const loadingToastId = toast.loading(
+      `Sending ${validEmails.length} invitation${validEmails.length !== 1 ? "s" : ""}...`,
+    );
     try {
       const response = await fetch(
         `/api/organizations/${selectedOrgId}/invite`,
@@ -137,6 +140,7 @@ export function OrganizationInvitationsPanel({
           },
           body: JSON.stringify({
             emails: validEmails,
+            inviteType: "LEADER",
           }),
         },
       );
@@ -167,6 +171,7 @@ export function OrganizationInvitationsPanel({
 
       if (sentCount > 0 && failedCount === 0) {
         toast.success("Invitations Sent", {
+          id: loadingToastId,
           description:
             skippedCount > 0
               ? `${sentCount} invitation(s) sent. ${skippedCount} already accepted (skipped).`
@@ -178,6 +183,7 @@ export function OrganizationInvitationsPanel({
         setSelectedOrgId("");
       } else if (sentCount > 0 && failedCount > 0) {
         toast.warning("Partial Success", {
+          id: loadingToastId,
           description: `${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`,
           duration: 4000,
         });
@@ -185,11 +191,13 @@ export function OrganizationInvitationsPanel({
         setSelectedOrgId("");
       } else if (skippedCount > 0 && sentCount === 0) {
         toast.info("Already Invited", {
-          description: `All ${skippedCount} email(s) are already co-owners or have accepted invitations.`,
+          id: loadingToastId,
+          description: `All ${skippedCount} email(s) already have pending or accepted organization invitations.`,
           duration: 3500,
         });
       } else {
         toast.error("Invitations Failed", {
+          id: loadingToastId,
           description: result.message || "Failed to send invitations.",
           duration: 4000,
         });
@@ -207,6 +215,7 @@ export function OrganizationInvitationsPanel({
         errorMsg.includes("@isb.nu.edu.pk")
       ) {
         toast.error("Invalid Email Domain", {
+          id: loadingToastId,
           description: errorMsg,
           duration: 4500,
         });
@@ -214,6 +223,7 @@ export function OrganizationInvitationsPanel({
         // Unexpected errors (5xx, network) — log for debugging
         console.error("Failed to send invitations:", error);
         toast.error("Invitation Failed", {
+          id: loadingToastId,
           description: errorMsg,
           duration: 3500,
         });

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   getCurrentUser,
-  isOrganizationOwner,
+  isOrganizationOwnerOrCoOwner,
   unauthorized,
   forbidden,
   notFound,
@@ -65,13 +65,15 @@ export async function PATCH(
       );
     }
 
-    const isOrgOwner = await isOrganizationOwner(
+    const canManageRating = await isOrganizationOwnerOrCoOwner(
       user.id,
       rating.worklog.team.organizationId,
     );
 
-    if (!isOrgOwner) {
-      return forbidden("Only organization owners can update ratings");
+    if (!canManageRating) {
+      return forbidden(
+        "Only organization owners or co-owners can update ratings",
+      );
     }
 
     // Update rating
@@ -152,13 +154,15 @@ export async function DELETE(
       );
     }
 
-    const isOrgOwner = await isOrganizationOwner(
+    const canManageRating = await isOrganizationOwnerOrCoOwner(
       user.id,
       rating.worklog.team.organizationId,
     );
 
-    if (!isOrgOwner) {
-      return forbidden("Only organization owners can delete ratings");
+    if (!canManageRating) {
+      return forbidden(
+        "Only organization owners or co-owners can delete ratings",
+      );
     }
 
     // Delete rating
@@ -220,14 +224,16 @@ export async function GET(
       return forbidden("Cannot view ratings for teams without an organization");
     }
 
-    // Check if user is organization owner
-    const isOrgOwner = await isOrganizationOwner(
+    // Check if user is organization owner/co-owner
+    const canViewRating = await isOrganizationOwnerOrCoOwner(
       user.id,
       rating.worklog.team.organizationId,
     );
 
-    if (!isOrgOwner) {
-      return forbidden("Only organization owners can view ratings");
+    if (!canViewRating) {
+      return forbidden(
+        "Only organization owners or co-owners can view ratings",
+      );
     }
 
     return success(rating);

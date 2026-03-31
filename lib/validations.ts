@@ -138,6 +138,7 @@ export const organizationInviteMultipleSchema = z.object({
   emails: z
     .array(z.string().email("Invalid email format"))
     .min(1, "At least one email is required"),
+  inviteType: z.enum(["LEADER", "CO_OWNER"]).optional(),
 });
 
 /**

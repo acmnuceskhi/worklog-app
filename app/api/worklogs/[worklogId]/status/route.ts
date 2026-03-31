@@ -5,7 +5,7 @@ import {
   isTeamOwner,
   isTeamMember,
   isWorklogOwner,
-  isOrganizationOwner,
+  isOrganizationOwnerOrCoOwner,
 } from "@/lib/auth-utils";
 import {
   apiResponse,
@@ -94,21 +94,21 @@ async function canUpdateToStatus(
     return { allowed: false, reason: "Only team owners can mark as REVIEWED" };
   }
 
-  // Organization owners can update: REVIEWED → GRADED
+  // Organization owners/co-owners can update: REVIEWED → GRADED
   if (newStatus === "GRADED") {
     if (!worklog.team.organizationId) {
       return { allowed: false, reason: "Team must belong to an organization" };
     }
-    const isOrgOwner = await isOrganizationOwner(
+    const canGradeAsOrgManager = await isOrganizationOwnerOrCoOwner(
       userId,
       worklog.team.organizationId,
     );
-    if (isOrgOwner) {
+    if (canGradeAsOrgManager) {
       return { allowed: true };
     }
     return {
       allowed: false,
-      reason: "Only organization owners can mark as GRADED",
+      reason: "Only organization owners or co-owners can mark as GRADED",
     };
   }
 

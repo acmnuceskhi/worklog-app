@@ -88,6 +88,7 @@ export async function GET(
       data: invitations.map((inv) => ({
         id: inv.id,
         email: inv.email,
+        role: inv.role,
         status: inv.status,
         invitedAt: inv.invitedAt.toISOString(),
         joinedAt: inv.joinedAt?.toISOString() ?? null,

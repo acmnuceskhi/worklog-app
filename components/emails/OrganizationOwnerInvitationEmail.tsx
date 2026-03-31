@@ -11,6 +11,7 @@ import {
 export interface OrganizationOwnerInvitationEmailProps {
   organizationName: string;
   inviterName: string;
+  inviterEmail?: string;
   acceptUrl: string;
   rejectUrl: string;
   expiresAt: Date;
@@ -23,6 +24,7 @@ export const OrganizationOwnerInvitationEmail: React.FC<
 > = ({
   organizationName,
   inviterName,
+  inviterEmail,
   acceptUrl,
   rejectUrl,
   expiresAt,
@@ -69,12 +71,12 @@ export const OrganizationOwnerInvitationEmail: React.FC<
 
       <EmailSection>
         <EmailText size="sm" style={{ marginTop: "4px" }}>
-          • Create and manage teams within the organization
+          • Invite and manage organization leaders
           <br />
-          • Invite team members and team owners
+          • Review, grade, and rate worklogs across teams
           <br />
-          • Review and rate worklogs across all teams
-          <br />• Manage organization settings
+          • Manage organization invitations and settings
+          <br />• Access organization-wide oversight tools
         </EmailText>
       </EmailSection>
 
@@ -90,7 +92,7 @@ export const OrganizationOwnerInvitationEmail: React.FC<
 
         <EmailButton
           href={rejectUrl}
-          variant="secondary"
+          variant="outline"
           size="lg"
           style={{ marginBottom: "12px" }}
         >
@@ -110,11 +112,13 @@ export const OrganizationOwnerInvitationEmail: React.FC<
         <EmailText size="sm" color="textSecondary" style={{ marginTop: "8px" }}>
           If you have any questions about this invitation or need help getting
           started, please contact{" "}
-          <EmailLink
-            href={`mailto:${inviterName.toLowerCase().replace(" ", ".")}@company.com`}
-          >
-            {inviterName}
-          </EmailLink>{" "}
+          {inviterEmail ? (
+            <EmailLink href={`mailto:${inviterEmail}`}>
+              {inviterEmail}
+            </EmailLink>
+          ) : (
+            <strong>{inviterName}</strong>
+          )}{" "}
           directly.
         </EmailText>
       </EmailSection>
@@ -126,9 +130,9 @@ export const OrganizationOwnerInvitationEmail: React.FC<
         <EmailText size="sm" style={{ marginTop: "4px" }}>
           • Accept the invitation to become a co-owner
           <br />
-          • Access the organization dashboard
+          • Access the organization management dashboard
           <br />
-          • Create and manage teams
+          • Invite organization leaders for team operations
           <br />• Review and rate worklogs across all teams
         </EmailText>
       </EmailSection>
@@ -142,7 +146,7 @@ export const organizationOwnerInvitationTemplate = {
     <OrganizationOwnerInvitationEmail {...props} />
   ),
   subject: (props: OrganizationOwnerInvitationEmailProps) =>
-    `You're invited to manage ${props.organizationName} on Worklog App`,
+    `Invitation: Manage ${props.organizationName} on Worklog App`,
   previewText: (props: OrganizationOwnerInvitationEmailProps) =>
     `${props.inviterName} invited you to become a co-owner of ${props.organizationName} on Worklog App`,
 };

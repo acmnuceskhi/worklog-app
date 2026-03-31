@@ -93,18 +93,62 @@ export function ManageOwnersSection({
       }
     }
 
-    toast.promise(inviteOwner(validEmails), {
-      loading: `Sending ${validEmails.length} invitation${validEmails.length !== 1 ? "s" : ""}...`,
-      success: (result) => {
+    const loadingToastId = toast.loading(
+      `Sending ${validEmails.length} invitation${validEmails.length !== 1 ? "s" : ""}...`,
+    );
+
+    try {
+      const result = await inviteOwner(validEmails);
+
+      const sentCount =
+        result.results?.filter((r: { status: string }) => r.status === "sent")
+          .length ?? 0;
+      const skippedCount =
+        result.results?.filter(
+          (r: { status: string }) => r.status === "skipped",
+        ).length ?? 0;
+      const failedCount =
+        result.results?.filter((r: { status: string }) => r.status === "failed")
+          .length ?? 0;
+
+      if (sentCount > 0 && failedCount === 0) {
+        toast.success("Invitations Sent", {
+          id: loadingToastId,
+          description:
+            skippedCount > 0
+              ? `${sentCount} invitation(s) sent. ${skippedCount} already invited (skipped).`
+              : `Successfully invited ${sentCount} co-owner(s).`,
+          duration: 3000,
+        });
         setInviteEmails([""]);
-        const sentCount =
-          result.results?.filter((r: { status: string }) => r.status === "sent")
-            .length ?? validEmails.length;
-        return `${sentCount} invitation${sentCount !== 1 ? "s" : ""} sent successfully`;
-      },
-      error: (err) =>
-        err instanceof Error ? err.message : "Failed to send invitations",
-    });
+      } else if (sentCount > 0 && failedCount > 0) {
+        toast.warning("Partial Success", {
+          id: loadingToastId,
+          description: `${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`,
+          duration: 4000,
+        });
+        setInviteEmails([""]);
+      } else if (skippedCount > 0 && sentCount === 0) {
+        toast.info("Already Invited", {
+          id: loadingToastId,
+          description: `All ${skippedCount} email(s) already have pending or accepted organization invitations.`,
+          duration: 3500,
+        });
+      } else {
+        toast.error("Invitations Failed", {
+          id: loadingToastId,
+          description: result.message || "Failed to send invitations.",
+          duration: 4000,
+        });
+      }
+    } catch (err) {
+      toast.error("Invitation Failed", {
+        id: loadingToastId,
+        description:
+          err instanceof Error ? err.message : "Failed to send invitations",
+        duration: 3500,
+      });
+    }
   }, [inviteEmails, inviteOwner, session]);
 
   return (

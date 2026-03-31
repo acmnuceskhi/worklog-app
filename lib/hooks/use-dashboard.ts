@@ -3,6 +3,8 @@ import { queryKeys } from "@/lib/query-keys";
 import type { PaginationMeta } from "@/lib/types/pagination";
 import { DEFAULT_PAGE } from "@/lib/types/pagination";
 
+type HttpError = Error & { status?: number };
+
 export interface DashboardData {
   sidebarStats: {
     memberTeamsCount: number;
@@ -79,18 +81,29 @@ export const useDashboard = (
     queryFn: async (): Promise<DashboardData> => {
       const response = await fetch(
         `/api/dashboard?worklogPage=${worklogPage}&worklogLimit=${worklogLimit}`,
+        {
+          cache: "no-store",
+        },
       );
       if (!response.ok) {
         // Handle 401 (Unauthorized) - redirect to login
         if (response.status === 401) {
           window.location.href = "/api/auth/signin";
-          throw new Error("Unauthorized");
+          const error = new Error("Unauthorized") as HttpError;
+          error.status = 401;
+          throw error;
         }
         // Handle 403 (Forbidden) - show permission error
         if (response.status === 403) {
-          throw new Error("You don't have permission to access this resource");
+          const error = new Error(
+            "You don't have permission to access this resource",
+          ) as HttpError;
+          error.status = 403;
+          throw error;
         }
-        throw new Error("Failed to fetch dashboard data");
+        const error = new Error("Failed to fetch dashboard data") as HttpError;
+        error.status = response.status;
+        throw error;
       }
       const payload = (await response.json()) as
         | { data?: DashboardData }
@@ -101,6 +114,11 @@ export const useDashboard = (
       }
 
       return payload as DashboardData;
+    },
+    retry: (failureCount, error) => {
+      const status = (error as HttpError)?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 2;
     },
     staleTime: 15 * 1000,
     gcTime: 5 * 60 * 1000,

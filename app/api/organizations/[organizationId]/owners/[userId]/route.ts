@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-utils";
 
 export async function DELETE(
   _request: NextRequest,
@@ -24,7 +25,11 @@ export async function DELETE(
             { ownerId: session.user.id },
             {
               invitations: {
-                some: { userId: session.user.id, status: "ACCEPTED" },
+                some: {
+                  userId: session.user.id,
+                  status: "ACCEPTED",
+                  role: "CO_OWNER",
+                },
               },
             },
           ],
@@ -35,6 +40,7 @@ export async function DELETE(
           organizationId,
           userId,
           status: "ACCEPTED",
+          role: "CO_OWNER",
         },
       }),
     ]);
@@ -71,10 +77,6 @@ export async function DELETE(
       message: "Co-owner removed successfully",
     });
   } catch (error) {
-    console.error("Remove organization owner error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    return handleApiError(error);
   }
 }

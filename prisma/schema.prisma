@@ -125,6 +125,7 @@ model OrganizationInvitation {
   userId         String?  @map("user_id")
   email          String
   token          String?  @unique // Invitation token
+  role           OrganizationInvitationRole @default(LEADER)
   status         MemberStatus @default(PENDING)
   invitedAt      DateTime @default(now())
   joinedAt       DateTime?
@@ -137,10 +138,17 @@ model OrganizationInvitation {
   @@unique([organizationId, email])
   @@index([userId])
   @@index([status])
+  @@index([role])
   @@index([expiresAt]) // For efficient cleanup queries
   @@index([userId, status])
+  @@index([organizationId, role, status])
   @@index([organizationId, status])
   @@map("organization_invitations")
+}
+
+enum OrganizationInvitationRole {
+  LEADER
+  CO_OWNER
 }
 
 enum MemberStatus {

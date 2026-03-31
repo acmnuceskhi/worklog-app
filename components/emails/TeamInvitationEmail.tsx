@@ -11,6 +11,7 @@ import {
 export interface TeamInvitationEmailProps {
   teamName: string;
   inviterName: string;
+  inviterEmail?: string;
   acceptUrl: string;
   rejectUrl: string;
   expiresAt: Date;
@@ -22,6 +23,7 @@ export interface TeamInvitationEmailProps {
 export const TeamInvitationEmail: React.FC<TeamInvitationEmailProps> = ({
   teamName,
   inviterName,
+  inviterEmail,
   acceptUrl,
   rejectUrl,
   expiresAt,
@@ -87,7 +89,7 @@ export const TeamInvitationEmail: React.FC<TeamInvitationEmailProps> = ({
 
         <EmailButton
           href={rejectUrl}
-          variant="secondary"
+          variant="outline"
           size="lg"
           style={{ marginBottom: "12px" }}
         >
@@ -107,11 +109,13 @@ export const TeamInvitationEmail: React.FC<TeamInvitationEmailProps> = ({
         <EmailText size="sm" color="textSecondary" style={{ marginTop: "8px" }}>
           If you have any questions about this invitation or need help getting
           started, please contact{" "}
-          <EmailLink
-            href={`mailto:${inviterName.toLowerCase().replace(" ", ".")}@company.com`}
-          >
-            {inviterName}
-          </EmailLink>{" "}
+          {inviterEmail ? (
+            <EmailLink href={`mailto:${inviterEmail}`}>
+              {inviterEmail}
+            </EmailLink>
+          ) : (
+            <strong>{inviterName}</strong>
+          )}{" "}
           directly.
         </EmailText>
       </EmailSection>
@@ -139,7 +143,7 @@ export const teamInvitationTemplate = {
     <TeamInvitationEmail {...props} />
   ),
   subject: (props: TeamInvitationEmailProps) =>
-    `You're invited to join ${props.teamName} on Worklog App`,
+    `Invitation: Join ${props.teamName} on Worklog App`,
   previewText: (props: TeamInvitationEmailProps) =>
     `${props.inviterName} invited you to join ${props.teamName} on Worklog App`,
 };

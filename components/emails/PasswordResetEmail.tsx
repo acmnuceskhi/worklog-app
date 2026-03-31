@@ -6,6 +6,8 @@ import {
   EmailText,
   EmailDivider,
 } from "./EmailComponents";
+import { getEmailAppBaseUrl } from "@/lib/email/utils";
+import { emailTheme } from "./theme";
 
 export interface PasswordResetEmailProps {
   recipientName?: string;
@@ -22,8 +24,11 @@ export const PasswordResetEmail: React.FC<PasswordResetEmailProps> = ({
   recipientEmail,
   resetUrl,
   expiresAt,
-  appUrl = "https://worklog-app.com",
+  appUrl,
 }) => {
+  const { colors } = emailTheme;
+  const resolvedAppUrl = appUrl ?? getEmailAppBaseUrl();
+
   const title = "Reset your password";
   const previewText =
     "You requested a password reset for your Worklog App account";
@@ -67,14 +72,14 @@ export const PasswordResetEmail: React.FC<PasswordResetEmailProps> = ({
       {/* Expiry warning */}
       <EmailSection
         style={{
-          backgroundColor: "#FEF3C7",
-          border: "1px solid #FCD34D",
+          backgroundColor: "#fff7ed",
+          border: `1px solid ${colors.accent}`,
           borderRadius: "6px",
           padding: "12px 16px",
           marginBottom: "16px",
         }}
       >
-        <EmailText size="sm" style={{ margin: 0, color: "#92400E" }}>
+        <EmailText size="sm" style={{ margin: 0, color: colors.text }}>
           ⏰ <strong>This link expires at {expiryString}</strong> (1 hour from
           when you requested it). If you need a new link, visit the login page
           and request another reset.
@@ -114,8 +119,8 @@ export const PasswordResetEmail: React.FC<PasswordResetEmailProps> = ({
       <EmailSection style={{ marginTop: "8px" }}>
         <EmailText size="sm" color="textMuted">
           Need help?{" "}
-          <a href={`${appUrl}/support`} style={{ color: "#10B981" }}>
-            Contact support
+          <a href={resolvedAppUrl} style={{ color: colors.primary }}>
+            Open Worklog App
           </a>
           .
         </EmailText>

@@ -1,9 +1,57 @@
+import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
-import { getRateLimitIdentifier, checkRateLimit } from "@/lib/api-utils";
+import type { Session } from "next-auth";
+import {
+  getRateLimitIdentifier,
+  checkRateLimit,
+  handleApiError,
+} from "@/lib/api-utils";
 import { authLimiter } from "@/lib/rate-limit";
 
 type RouteContext = { params: Promise<{ token: string }> };
+
+type AuthenticatedRecipient = {
+  id: string;
+  email: string;
+};
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function getAuthenticatedRecipient(
+  session: Session | null,
+): AuthenticatedRecipient | null {
+  const userId = session?.user?.id;
+  const userEmail = session?.user?.email;
+
+  if (!userId || !userEmail) {
+    return null;
+  }
+
+  return {
+    id: userId,
+    email: normalizeEmail(userEmail),
+  };
+}
+
+function isInvitationOwnedByRecipient(
+  invitation: { email: string; userId: string | null },
+  recipient: AuthenticatedRecipient,
+): boolean {
+  if (invitation.userId) {
+    return invitation.userId === recipient.id;
+  }
+
+  return normalizeEmail(invitation.email) === recipient.email;
+}
+
+function getSignInRedirectUrl(request: NextRequest): URL {
+  const signInUrl = new URL("/api/auth/signin", request.url);
+  signInUrl.searchParams.set("callbackUrl", request.url);
+  return signInUrl;
+}
 
 // Shared handler used by both GET (email link click) and POST (programmatic)
 async function processRejectInvitation(
@@ -18,15 +66,28 @@ async function processRejectInvitation(
 
     const { token } = await params;
 
-    // Parallel: check both team + org invitations simultaneously
-    // Support both hex token (from email links) and CUID id (from frontend buttons)
+    const session = await auth();
+    const recipient = getAuthenticatedRecipient(session);
+
+    if (!recipient) {
+      return NextResponse.json(
+        {
+          error:
+            "Authentication is required to process invitation links for the intended recipient",
+        },
+        { status: 401 },
+      );
+    }
+
+    // Parallel: check both team + org invitations simultaneously by token only.
+    // Do not allow id-based resolution on this public handler.
     const [teamMember, organizationInvitation] = await Promise.all([
       prisma.teamMember.findFirst({
-        where: { OR: [{ token }, { id: token }] },
+        where: { token },
         include: { team: true, user: true },
       }),
       prisma.organizationInvitation.findFirst({
-        where: { OR: [{ token }, { id: token }] },
+        where: { token },
         include: { organization: true, user: true },
       }),
     ]);
@@ -46,6 +107,13 @@ async function processRejectInvitation(
         );
       }
       // PENDING and EXPIRED statuses can both be declined
+
+      if (!isInvitationOwnedByRecipient(teamMember, recipient)) {
+        return NextResponse.json(
+          { error: "This invitation is not assigned to your account" },
+          { status: 403 },
+        );
+      }
 
       // Handle team member invitation rejection
       const updatedTeamMember = await prisma.teamMember.update({
@@ -80,6 +148,13 @@ async function processRejectInvitation(
     }
 
     if (organizationInvitation) {
+      if (!isInvitationOwnedByRecipient(organizationInvitation, recipient)) {
+        return NextResponse.json(
+          { error: "This invitation is not assigned to your account" },
+          { status: 403 },
+        );
+      }
+
       // Block if already accepted or already declined — no other states should stop a decline
       if (organizationInvitation.status === "ACCEPTED") {
         return NextResponse.json(
@@ -122,6 +197,7 @@ async function processRejectInvitation(
         invitation: {
           id: updatedInvitation.id,
           email: updatedInvitation.email,
+          role: updatedInvitation.role,
           status: updatedInvitation.status,
         },
       });
@@ -133,11 +209,7 @@ async function processRejectInvitation(
       { status: 404 },
     );
   } catch (error) {
-    console.error("Reject invitation error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    return handleApiError(error);
   }
 }
 
@@ -148,6 +220,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (response.status === 200) {
     return NextResponse.redirect(new URL("/home", request.url));
   }
+
+  if (response.status === 401) {
+    return NextResponse.redirect(getSignInRedirectUrl(request));
+  }
+
   return response;
 }
 

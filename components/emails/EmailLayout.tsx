@@ -9,51 +9,10 @@ import {
   Text,
   Link,
 } from "@react-email/components";
+import { getEmailAppBaseUrl } from "@/lib/email/utils";
+import { emailTheme } from "./theme";
 
-// Design tokens matching the main application (app/globals.css)
-const colors = {
-  primary: "#3b82f6", // blue-500 — matches --color-primary in app/globals.css
-  primaryHover: "#2563eb", // blue-600 — matches --color-primary-hover
-  secondary: "#EF4444", // red-500
-  secondaryHover: "#DC2626", // red-600
-  background: "#FFFFFF",
-  surface: "#F9FAFB", // gray-50
-  text: "#111827", // gray-900
-  textSecondary: "#6B7280", // gray-500
-  textMuted: "#9CA3AF", // gray-400
-  border: "#E5E7EB", // gray-200
-  borderLight: "#F3F4F6", // gray-100
-};
-
-const fonts = {
-  family: '"Inter", "Helvetica Neue", Arial, sans-serif',
-  size: {
-    xs: "12px",
-    sm: "14px",
-    base: "16px",
-    lg: "18px",
-    xl: "20px",
-    "2xl": "24px",
-    "3xl": "30px",
-  },
-  weight: {
-    normal: "400",
-    medium: "500",
-    semibold: "600",
-    bold: "700",
-  },
-};
-
-const spacing = {
-  xs: "8px",
-  sm: "12px",
-  md: "16px",
-  lg: "20px",
-  xl: "24px",
-  "2xl": "32px",
-  "3xl": "40px",
-  "4xl": "48px",
-};
+const { colors, fonts, spacing } = emailTheme;
 
 export interface EmailLayoutProps {
   children: React.ReactNode;
@@ -64,7 +23,8 @@ export interface EmailLayoutProps {
 }
 
 const bodyStyle = {
-  backgroundColor: colors.surface,
+  backgroundColor: colors.pageBgStart,
+  backgroundImage: `linear-gradient(160deg, ${colors.pageBgStart} 0%, ${colors.pageBgEnd} 100%)`,
   fontFamily: fonts.family,
   margin: 0,
   padding: 0,
@@ -72,23 +32,24 @@ const bodyStyle = {
 };
 
 const containerStyle = {
-  backgroundColor: colors.background,
+  backgroundColor: colors.surface,
   border: `1px solid ${colors.border}`,
-  borderRadius: "8px",
+  borderRadius: "12px",
   margin: `${spacing["3xl"]} auto`,
   maxWidth: "600px",
   padding: 0,
 };
 
 const headerStyle = {
-  backgroundColor: colors.primary,
-  borderRadius: "8px 8px 0 0",
+  backgroundColor: colors.text,
+  borderBottom: `3px solid ${colors.primary}`,
+  borderRadius: "12px 12px 0 0",
   padding: spacing.xl,
   textAlign: "center" as const,
 };
 
 const headerTextStyle = {
-  color: colors.background,
+  color: colors.surface,
   fontSize: fonts.size["2xl"],
   fontWeight: fonts.weight.bold,
   margin: 0,
@@ -99,7 +60,7 @@ const contentStyle = {
 };
 
 const footerStyle = {
-  backgroundColor: colors.surface,
+  backgroundColor: colors.surfaceMuted,
   borderTop: `1px solid ${colors.borderLight}`,
   padding: spacing.xl,
   textAlign: "center" as const,
@@ -124,6 +85,7 @@ export const EmailLayout: React.FC<EmailLayoutProps> = ({
   recipientEmail,
 }) => {
   const greeting = recipientName ? `Hello ${recipientName}!` : "Hello!";
+  const appBaseUrl = getEmailAppBaseUrl();
 
   return (
     <Html>
@@ -160,29 +122,18 @@ export const EmailLayout: React.FC<EmailLayoutProps> = ({
           {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
-              This email was sent to {recipientEmail}. If you no longer wish to
-              receive these emails, you can{" "}
-              <Link href="#" style={footerLinkStyle}>
-                unsubscribe
-              </Link>{" "}
-              at any time.
+              This email was sent to {recipientEmail}. Please do not reply to
+              this email.
+            </Text>
+            <Text style={footerTextStyle}>
+              For help, contact the inviter listed in this email.
             </Text>
             <Text style={footerTextStyle}>
               © 2026 Worklog App. All rights reserved.
             </Text>
             <Text style={footerTextStyle}>
-              <Link
-                href="https://worklog-app.com/privacy"
-                style={footerLinkStyle}
-              >
-                Privacy Policy
-              </Link>
-              {" • "}
-              <Link
-                href="https://worklog-app.com/terms"
-                style={footerLinkStyle}
-              >
-                Terms of Service
+              <Link href={appBaseUrl} style={footerLinkStyle}>
+                Open Worklog App
               </Link>
             </Text>
           </Section>

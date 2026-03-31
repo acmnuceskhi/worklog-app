@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth-utils";
+import { getCurrentUser, canCreateTeamInOrganization } from "@/lib/auth-utils";
 import {
   apiResponse,
   badRequest,
@@ -38,14 +38,12 @@ export async function POST(request: NextRequest) {
 
     // Verify organization ownership before opening the idempotency transaction
     if (organizationId) {
-      const organization = await prisma.organization.findFirst({
-        where: {
-          id: organizationId,
-          ownerId: user.id,
-        },
-      });
+      const canLink = await canCreateTeamInOrganization(
+        user.id,
+        organizationId,
+      );
 
-      if (!organization) {
+      if (!canLink) {
         return forbidden("Organization not found or unauthorized");
       }
     }

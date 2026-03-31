@@ -7,12 +7,62 @@ import {
   validateRequest,
   organizationInviteMultipleSchema,
 } from "@/lib/validations";
-import { getRateLimitIdentifier, checkRateLimit } from "@/lib/api-utils";
+import {
+  getRateLimitIdentifier,
+  checkRateLimit,
+  handleApiError,
+} from "@/lib/api-utils";
 import { inviteLimiter } from "@/lib/rate-limit";
 import {
   isAllowedEmailDomain,
   ALLOWED_EMAIL_DOMAINS,
 } from "@/lib/config/email-domains";
+import { getInvitationActionUrls } from "@/lib/email/utils";
+
+interface ExistingOrganizationInvitation {
+  id: string;
+  email: string;
+  role: "LEADER" | "CO_OWNER";
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+  token: string | null;
+  invitedAt: Date;
+  expiresAt: Date | null;
+  userId: string | null;
+}
+
+async function rollbackOrganizationInvitationState({
+  previousInvitation,
+  currentInvitationId,
+}: {
+  previousInvitation: ExistingOrganizationInvitation | null;
+  currentInvitationId: string;
+}) {
+  if (previousInvitation) {
+    await prisma.organizationInvitation.update({
+      where: { id: currentInvitationId },
+      data: {
+        role: previousInvitation.role,
+        status: previousInvitation.status,
+        token: previousInvitation.token,
+        invitedAt: previousInvitation.invitedAt,
+        expiresAt: previousInvitation.expiresAt,
+        userId: previousInvitation.userId,
+      },
+    });
+    return;
+  }
+
+  // Keep the row in a retryable terminal state so future invite attempts can
+  // re-use the same invitation id and deterministic idempotency key.
+  await prisma.organizationInvitation.update({
+    where: { id: currentInvitationId },
+    data: {
+      status: "REJECTED",
+      token: null,
+      expiresAt: null,
+    },
+  });
+}
 
 export async function POST(
   request: NextRequest,
@@ -39,10 +89,27 @@ export async function POST(
     if (!validation.success) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
-    const { emails } = validation.data;
+    const { emails, inviteType = "LEADER" } = validation.data;
+
+    // Normalize and dedupe incoming emails so a single request cannot send
+    // duplicate invitations to the same recipient.
+    const normalizedEmails = Array.from(
+      new Set(
+        emails
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email.length > 0),
+      ),
+    );
+
+    if (normalizedEmails.length === 0) {
+      return NextResponse.json(
+        { error: "At least one valid email is required" },
+        { status: 400 },
+      );
+    }
 
     // Validate email domains (university only)
-    const invalidEmails = emails.filter(
+    const invalidEmails = normalizedEmails.filter(
       (email) => !isAllowedEmailDomain(email),
     );
     if (invalidEmails.length > 0) {
@@ -55,7 +122,8 @@ export async function POST(
       );
     }
 
-    // Check if user is the organization owner or an accepted co-owner
+    // Check if user is the organization owner or an accepted co-owner.
+    // Leaders can link teams to orgs but cannot manage org-level invitations.
     const organization = await prisma.organization.findFirst({
       where: {
         id: organizationId,
@@ -63,10 +131,19 @@ export async function POST(
           { ownerId: session.user.id },
           {
             invitations: {
-              some: { userId: session.user.id, status: "ACCEPTED" },
+              some: {
+                userId: session.user.id,
+                status: "ACCEPTED",
+                role: "CO_OWNER",
+              },
             },
           },
         ],
+      },
+      select: {
+        id: true,
+        name: true,
+        ownerId: true,
       },
     });
 
@@ -77,17 +154,38 @@ export async function POST(
       );
     }
 
-    // Batch: look up all users + existing ACCEPTED invitations at once
-    // (Re-inviting a PENDING/EXPIRED/REJECTED email is valid — we upsert with a fresh token)
+    const isOriginalOwner = organization.ownerId === session.user.id;
+
+    // Only the original organization owner can invite co-owners.
+    if (inviteType === "CO_OWNER" && !isOriginalOwner) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the original organization owner can send co-owner invitations",
+        },
+        { status: 403 },
+      );
+    }
+
+    // Batch: look up all users and existing invitation rows at once.
     const [allExistingUsers, allExistingInvitations] = await Promise.all([
       prisma.user.findMany({
-        where: { email: { in: emails } },
+        where: { email: { in: normalizedEmails } },
       }),
       prisma.organizationInvitation.findMany({
         where: {
           organizationId,
-          email: { in: emails },
-          status: "ACCEPTED",
+          email: { in: normalizedEmails },
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          status: true,
+          token: true,
+          invitedAt: true,
+          expiresAt: true,
+          userId: true,
         },
       }),
     ]);
@@ -96,13 +194,16 @@ export async function POST(
         .filter((u): u is typeof u & { email: string } => u.email !== null)
         .map((u) => [u.email, u]),
     );
-    const acceptedByEmail = new Set(
-      allExistingInvitations.map((inv) => inv.email),
+    const existingInvitationByEmail = new Map(
+      allExistingInvitations.map((inv) => [inv.email, inv]),
     );
 
     // Process each email invitation
     const results = [];
-    for (const email of emails) {
+    for (const email of normalizedEmails) {
+      const previousInvitation = existingInvitationByEmail.get(email) ?? null;
+      let currentInvitationId: string | null = null;
+
       try {
         // Prevent self-invitation — owner cannot invite themselves
         if (
@@ -112,8 +213,7 @@ export async function POST(
           results.push({
             email,
             status: "skipped",
-            reason:
-              "Unable to invite yourself — you are already the organization owner",
+            reason: `Unable to invite yourself — you are already the organization ${inviteType === "CO_OWNER" ? "owner" : "member"}`,
           });
           continue;
         }
@@ -130,14 +230,49 @@ export async function POST(
           continue;
         }
 
-        // Skip only if already accepted (already a co-owner)
-        if (acceptedByEmail.has(email)) {
+        const existingInviteStatus = previousInvitation?.status;
+        const existingInviteRole = previousInvitation?.role;
+        const isPendingLeaderInvite =
+          existingInviteStatus === "PENDING" && existingInviteRole === "LEADER";
+        const canUpgradePendingLeaderToCoOwner =
+          inviteType === "CO_OWNER" && isPendingLeaderInvite;
+
+        // Skip if an invitation is already pending to avoid duplicate sends.
+        // Exception: original owner can upgrade a pending LEADER invite to CO_OWNER.
+        if (
+          existingInviteStatus === "PENDING" &&
+          !canUpgradePendingLeaderToCoOwner
+        ) {
           results.push({
             email,
             status: "skipped",
-            reason: "User is already a co-owner",
+            reason:
+              inviteType === "CO_OWNER" && existingInviteRole === "CO_OWNER"
+                ? "A pending co-owner invitation already exists for this email"
+                : "A pending invitation already exists for this email",
           });
           continue;
+        }
+
+        // Skip if already accepted with equivalent or stronger role.
+        if (existingInviteStatus === "ACCEPTED") {
+          if (existingInviteRole === "CO_OWNER") {
+            results.push({
+              email,
+              status: "skipped",
+              reason: "User is already a co-owner",
+            });
+            continue;
+          }
+
+          if (inviteType === "LEADER") {
+            results.push({
+              email,
+              status: "skipped",
+              reason: "User already has organization access",
+            });
+            continue;
+          }
         }
 
         // Generate secure token
@@ -151,36 +286,100 @@ export async function POST(
           },
           update: {
             token,
+            role: inviteType,
             status: "PENDING",
+            joinedAt: null,
             invitedAt: new Date(),
             expiresAt,
-            userId: existingUser?.id ?? null,
+            userId: existingUser?.id ?? previousInvitation?.userId ?? null,
           },
           create: {
             organizationId,
             userId: existingUser?.id,
             email,
             token,
+            role: inviteType,
             status: "PENDING",
             expiresAt,
           },
         });
+        currentInvitationId = invitation.id;
 
-        // Send invitation email — use env var with localhost fallback so URLs are
-        // never "undefined/..." if NEXTAUTH_URL is temporarily unset
-        const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
-        const acceptUrl = `${baseUrl}/api/invitations/${token}/accept`;
-        const rejectUrl = `${baseUrl}/api/invitations/${token}/reject`;
+        // Send invitation email using canonical app URL links.
+        const { acceptUrl, rejectUrl } = getInvitationActionUrls(token);
 
-        await emailService.sendOrganizationOwnerInvitation({
-          recipientEmail: email,
-          organizationName: organization.name,
-          inviterName: session.user.name || "Organization Owner",
-          acceptUrl,
-          rejectUrl,
-          expiresAt, // use already-computed expiry
-          idempotencyToken: token, // unique per send — prevents collision on re-invite
-        });
+        if (inviteType === "CO_OWNER") {
+          const emailResult =
+            await emailService.sendOrganizationOwnerInvitation({
+              recipientEmail: email,
+              organizationName: organization.name,
+              inviterName: session.user.name || "Organization Owner",
+              inviterEmail: session.user.email ?? undefined,
+              acceptUrl,
+              rejectUrl,
+              expiresAt,
+              // Deterministic per invitation row: retries of the same logical
+              // send use the same key and avoid duplicate provider-level sends.
+              idempotencyToken: `org-invite-co-owner-${invitation.id}`,
+            });
+
+          if (!emailResult.success) {
+            try {
+              await rollbackOrganizationInvitationState({
+                previousInvitation,
+                currentInvitationId: invitation.id,
+              });
+            } catch (rollbackError) {
+              console.error(
+                `Failed to rollback invitation state for ${email}:`,
+                rollbackError,
+              );
+            }
+
+            const errorMessage = emailResult.error || "Email sending failed";
+            results.push({
+              email,
+              status: "failed",
+              error: errorMessage,
+            });
+            continue;
+          }
+        } else {
+          const emailResult = await emailService.sendOrganizationInvitation({
+            recipientEmail: email,
+            organizationName: organization.name,
+            inviterName: session.user.name || "Organization Owner",
+            inviterEmail: session.user.email ?? undefined,
+            acceptUrl,
+            rejectUrl,
+            expiresAt,
+            // Deterministic per invitation row: retries of the same logical
+            // send use the same key and avoid duplicate provider-level sends.
+            idempotencyToken: `org-invite-leader-${invitation.id}`,
+          });
+
+          if (!emailResult.success) {
+            try {
+              await rollbackOrganizationInvitationState({
+                previousInvitation,
+                currentInvitationId: invitation.id,
+              });
+            } catch (rollbackError) {
+              console.error(
+                `Failed to rollback invitation state for ${email}:`,
+                rollbackError,
+              );
+            }
+
+            const errorMessage = emailResult.error || "Email sending failed";
+            results.push({
+              email,
+              status: "failed",
+              error: errorMessage,
+            });
+            continue;
+          }
+        }
 
         results.push({
           email,
@@ -188,6 +387,20 @@ export async function POST(
           invitationId: invitation.id,
         });
       } catch (error) {
+        if (currentInvitationId) {
+          try {
+            await rollbackOrganizationInvitationState({
+              previousInvitation,
+              currentInvitationId,
+            });
+          } catch (rollbackError) {
+            console.error(
+              `Failed to rollback invitation state for ${email}:`,
+              rollbackError,
+            );
+          }
+        }
+
         console.error(`Failed to send invitation to ${email}:`, error);
         results.push({
           email,
@@ -202,15 +415,14 @@ export async function POST(
     const failedCount = results.filter((r) => r.status === "failed").length;
 
     return NextResponse.json({
-      success: true,
+      success: sentCount > 0,
+      invited: sentCount,
+      skipped: skippedCount,
+      failed: failedCount,
       message: `Invitations processed: ${sentCount} sent, ${skippedCount} skipped, ${failedCount} failed`,
       results,
     });
   } catch (error) {
-    console.error("Organization invitation error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    return handleApiError(error);
   }
 }

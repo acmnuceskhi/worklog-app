@@ -84,7 +84,21 @@ export async function GET() {
       orgIds.length > 0
         ? (
             await prisma.organization.findMany({
-              where: { id: { in: orgIds }, ownerId: user.id },
+              where: {
+                id: { in: orgIds },
+                OR: [
+                  { ownerId: user.id },
+                  {
+                    invitations: {
+                      some: {
+                        userId: user.id,
+                        status: "ACCEPTED",
+                        role: "CO_OWNER",
+                      },
+                    },
+                  },
+                ],
+              },
               select: { id: true },
             })
           ).map((o) => o.id)

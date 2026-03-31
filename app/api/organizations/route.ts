@@ -13,7 +13,10 @@ import { getIdempotencyKey, withIdempotency } from "@/app/api/_idempotency";
 
 /**
  * GET /api/organizations
- * Get all organizations owned by / co-owned by the current user (paginated)
+ * Get all organizations accessible to the current user (paginated):
+ * - original owner
+ * - accepted co-owner
+ * - accepted organization leader
  *
  * Optimization: Batch fetching pattern instead of nested includes
  * - Fetches organizations with counts

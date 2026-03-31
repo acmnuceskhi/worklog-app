@@ -82,7 +82,7 @@ export interface OrgListData {
 }
 
 /**
- * Fetch all organizations where user is an owner (paginated)
+ * Fetch all organizations accessible to the current user (paginated)
  */
 export const useOrganizations = (
   page: number = DEFAULT_PAGE,
@@ -459,7 +459,8 @@ export const useDeleteOrganization = () => {
 export interface OrganizationInvitation {
   id: string;
   email: string;
-  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  role: "LEADER" | "CO_OWNER";
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
   invitedAt: string;
   joinedAt: string | null;
   user: {
@@ -493,7 +494,7 @@ export interface OrganizationInvitationsResponse {
  */
 export const useOrganizationInvitations = (
   organizationId: string,
-  status?: "PENDING" | "ACCEPTED" | "REJECTED",
+  status?: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED",
 ) => {
   return useQuery({
     queryKey: queryKeys.organizations.invitations(organizationId, status),
@@ -541,7 +542,7 @@ export const useInviteOrganizationOwner = (organizationId: string) => {
             "Content-Type": "application/json",
             "Idempotency-Key": idempotencyToken,
           },
-          body: JSON.stringify({ emails }),
+          body: JSON.stringify({ emails, inviteType: "CO_OWNER" }),
         },
       );
       if (!response.ok) {

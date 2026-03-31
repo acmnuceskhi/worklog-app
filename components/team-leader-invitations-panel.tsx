@@ -126,6 +126,9 @@ export function TeamLeaderInvitationsPanel({
     }
 
     setIsSending(true);
+    const loadingToastId = toast.loading(
+      `Sending ${validEmails.length} invitation${validEmails.length !== 1 ? "s" : ""}...`,
+    );
     try {
       const response = await fetch(`/api/teams/${selectedTeamId}/invite`, {
         method: "POST",
@@ -150,29 +153,55 @@ export function TeamLeaderInvitationsPanel({
 
       const result = await response.json();
 
-      const sentCount = result.results?.length ?? validEmails.length;
-      const failedCount = result.errors?.length ?? 0;
+      const sentCount =
+        result.results?.filter((r: { status: string }) => r.status === "sent")
+          .length ??
+        result.invited ??
+        0;
+      const skippedCount =
+        result.results?.filter(
+          (r: { status: string }) => r.status === "skipped",
+        ).length ??
+        result.skipped ??
+        0;
+      const failedCount =
+        result.results?.filter((r: { status: string }) => r.status === "failed")
+          .length ??
+        result.failed ??
+        0;
 
-      if (failedCount > 0 && sentCount === 0) {
-        toast.error("Invitations Failed", {
-          description: `Failed to send all ${failedCount} invitation(s). Check console for details.`,
-          duration: 4000,
-        });
-      } else if (failedCount > 0) {
-        toast.warning("Partial Success", {
-          description: `${sentCount} invitation(s) sent, ${failedCount} failed.`,
-          duration: 4000,
-        });
-      } else {
+      if (sentCount > 0 && failedCount === 0) {
         toast.success("Invitations Sent", {
-          description: `Successfully invited ${sentCount} member(s).`,
+          id: loadingToastId,
+          description:
+            skippedCount > 0
+              ? `${sentCount} invitation(s) sent. ${skippedCount} already invited (skipped).`
+              : `Successfully invited ${sentCount} member(s).`,
           duration: 3000,
         });
+        setInviteEmails([""]);
+        setSelectedTeamId("");
+      } else if (sentCount > 0 && failedCount > 0) {
+        toast.warning("Partial Success", {
+          id: loadingToastId,
+          description: `${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`,
+          duration: 4000,
+        });
+        setInviteEmails([""]);
+        setSelectedTeamId("");
+      } else if (skippedCount > 0 && sentCount === 0) {
+        toast.info("Already Invited", {
+          id: loadingToastId,
+          description: `All ${skippedCount} email(s) already have pending or accepted team invitations.`,
+          duration: 3500,
+        });
+      } else {
+        toast.error("Invitations Failed", {
+          id: loadingToastId,
+          description: result.message || "Failed to send invitations.",
+          duration: 4000,
+        });
       }
-
-      // Reset form
-      setInviteEmails([""]);
-      setSelectedTeamId("");
     } catch (error) {
       const errorMsg =
         error instanceof Error
@@ -186,6 +215,7 @@ export function TeamLeaderInvitationsPanel({
         errorMsg.includes("@isb.nu.edu.pk")
       ) {
         toast.error("Invalid Email Domain", {
+          id: loadingToastId,
           description: errorMsg,
           duration: 4500,
         });
@@ -193,6 +223,7 @@ export function TeamLeaderInvitationsPanel({
         // Unexpected errors (5xx, network) — log for debugging
         console.error("Failed to send invitations:", error);
         toast.error("Invitation Failed", {
+          id: loadingToastId,
           description: errorMsg,
           duration: 3500,
         });

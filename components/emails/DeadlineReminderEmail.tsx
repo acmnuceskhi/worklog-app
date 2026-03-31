@@ -7,6 +7,7 @@ import {
   EmailLink,
   EmailDivider,
 } from "./EmailComponents";
+import { getEmailAppBaseUrl } from "@/lib/email/utils";
 
 export interface DeadlineReminderEmailProps {
   worklogTitle: string;
@@ -80,6 +81,8 @@ export const DeadlineReminderEmail: React.FC<DeadlineReminderEmailProps> = ({
   };
 
   const priorityColor = getPriorityColor(priority);
+
+  const appBaseUrl = getEmailAppBaseUrl();
 
   return (
     <EmailLayout
@@ -162,12 +165,7 @@ export const DeadlineReminderEmail: React.FC<DeadlineReminderEmailProps> = ({
       <EmailSection>
         <EmailText size="sm" color="textMuted">
           You can manage all your worklogs and deadlines from your{" "}
-          <EmailLink
-            href={`${process.env.NEXTAUTH_URL || "http://localhost:3000"}/home`}
-          >
-            dashboard
-          </EmailLink>
-          .
+          <EmailLink href={`${appBaseUrl}/home`}>dashboard</EmailLink>.
         </EmailText>
       </EmailSection>
     </EmailLayout>

@@ -4,6 +4,8 @@ import { format, addDays, differenceInDays } from "date-fns";
 import { DATE_FORMATS } from "@/lib/dates/constants";
 
 export const EMAIL_CONSTANTS = {
+  DEFAULT_APP_URL: "https://worklog.acmnuceskhi.com",
+
   // Default expiration times
   INVITATION_EXPIRY_DAYS: 7,
   REMINDER_ADVANCE_DAYS: [1, 3, 7, 14],
@@ -19,7 +21,7 @@ export const EMAIL_CONSTANTS = {
   // Email subjects and preview text patterns
   SUBJECTS: {
     teamInvitation: (teamName: string) =>
-      `You're invited to join ${teamName} on Worklog App`,
+      `Invitation: Join ${teamName} on Worklog App`,
     worklogReview: (worklogTitle: string) =>
       `Worklog Review Request: ${worklogTitle}`,
     deadlineReminder: (days: number, title: string) => {
@@ -142,4 +144,52 @@ export function generateEmailUrls(
     },
     {} as Record<string, string>,
   );
+}
+
+function normalizeBaseUrl(url: string): string {
+  return url.endsWith("/") ? url.slice(0, -1) : url;
+}
+
+function isLocalhostUrl(url: string): boolean {
+  return /localhost|127\.0\.0\.1/i.test(url);
+}
+
+/**
+ * Resolves the canonical base URL used in transactional emails.
+ * Priority:
+ * 1) EMAIL_LINK_BASE_URL (explicit override for email links)
+ * 2) NEXTAUTH_URL
+ * 3) NEXT_PUBLIC_APP_URL
+ * 4) production default domain
+ */
+export function getEmailAppBaseUrl(): string {
+  // Explicit override wins and can intentionally be localhost in development.
+  if (process.env.EMAIL_LINK_BASE_URL) {
+    return normalizeBaseUrl(process.env.EMAIL_LINK_BASE_URL);
+  }
+
+  // Avoid sending localhost links to real recipients.
+  if (process.env.NEXTAUTH_URL && !isLocalhostUrl(process.env.NEXTAUTH_URL)) {
+    return normalizeBaseUrl(process.env.NEXTAUTH_URL);
+  }
+
+  if (
+    process.env.NEXT_PUBLIC_APP_URL &&
+    !isLocalhostUrl(process.env.NEXT_PUBLIC_APP_URL)
+  ) {
+    return normalizeBaseUrl(process.env.NEXT_PUBLIC_APP_URL);
+  }
+
+  return normalizeBaseUrl(EMAIL_CONSTANTS.DEFAULT_APP_URL);
+}
+
+export function getInvitationActionUrls(token: string): {
+  acceptUrl: string;
+  rejectUrl: string;
+} {
+  const baseUrl = getEmailAppBaseUrl();
+  return {
+    acceptUrl: `${baseUrl}/api/invitations/${token}/accept`,
+    rejectUrl: `${baseUrl}/api/invitations/${token}/reject`,
+  };
 }

@@ -127,8 +127,28 @@ export async function isOrganizationOwner(
 }
 
 /**
+ * Check if user is an accepted co-owner of an organization.
+ */
+export async function isOrganizationCoOwner(
+  userId: string,
+  organizationId: string,
+): Promise<boolean> {
+  const invitation = await prisma.organizationInvitation.findFirst({
+    where: {
+      organizationId,
+      userId,
+      status: "ACCEPTED",
+      role: "CO_OWNER",
+    },
+    select: { id: true },
+  });
+
+  return !!invitation;
+}
+
+/**
  * Check if user is an organization owner OR an accepted co-owner.
- * Co-owners are tracked via OrganizationInvitation with status ACCEPTED.
+ * Co-owners are tracked via OrganizationInvitation with status ACCEPTED and role CO_OWNER.
  * Uses a single DB query with OR for efficiency.
  */
 export async function isOrganizationOwnerOrCoOwner(
@@ -142,13 +162,40 @@ export async function isOrganizationOwnerOrCoOwner(
         { ownerId: userId },
         {
           invitations: {
-            some: { userId, status: "ACCEPTED" },
+            some: { userId, status: "ACCEPTED", role: "CO_OWNER" },
           },
         },
       ],
     },
     select: { id: true },
   });
+  return !!org;
+}
+
+/**
+ * Check if user can link a team to this organization.
+ * Allowed for the original owner and accepted organization leaders.
+ * Co-owner access is intentionally role-distinct and does not imply leader linking.
+ */
+export async function canCreateTeamInOrganization(
+  userId: string,
+  organizationId: string,
+): Promise<boolean> {
+  const org = await prisma.organization.findFirst({
+    where: {
+      id: organizationId,
+      OR: [
+        { ownerId: userId },
+        {
+          invitations: {
+            some: { userId, status: "ACCEPTED", role: "LEADER" },
+          },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+
   return !!org;
 }
 

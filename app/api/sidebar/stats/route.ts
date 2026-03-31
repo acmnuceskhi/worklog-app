@@ -33,7 +33,18 @@ export async function GET() {
       }),
       prisma.organization.count({
         where: {
-          ownerId: user.id,
+          OR: [
+            { ownerId: user.id },
+            {
+              invitations: {
+                some: {
+                  userId: user.id,
+                  status: "ACCEPTED",
+                  role: "CO_OWNER",
+                },
+              },
+            },
+          ],
         },
       }),
       prisma.worklog.count({

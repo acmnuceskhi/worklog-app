@@ -50,7 +50,18 @@ export async function GET(request: NextRequest) {
           }),
           prisma.organization.count({
             where: {
-              ownerId: user.id,
+              OR: [
+                { ownerId: user.id },
+                {
+                  invitations: {
+                    some: {
+                      userId: user.id,
+                      status: "ACCEPTED",
+                      role: "CO_OWNER",
+                    },
+                  },
+                },
+              ],
             },
           }),
           prisma.worklog.count({
@@ -118,7 +129,11 @@ export async function GET(request: NextRequest) {
                 },
                 _count: {
                   select: {
-                    members: true,
+                    members: {
+                      where: {
+                        status: "ACCEPTED",
+                      },
+                    },
                     worklogs: true,
                   },
                 },
@@ -146,7 +161,11 @@ export async function GET(request: NextRequest) {
             },
             _count: {
               select: {
-                members: true,
+                members: {
+                  where: {
+                    status: "ACCEPTED",
+                  },
+                },
                 worklogs: true,
               },
             },
@@ -176,7 +195,21 @@ export async function GET(request: NextRequest) {
       orgIds.length > 0
         ? (
             await prisma.organization.findMany({
-              where: { id: { in: orgIds }, ownerId: user.id },
+              where: {
+                id: { in: orgIds },
+                OR: [
+                  { ownerId: user.id },
+                  {
+                    invitations: {
+                      some: {
+                        userId: user.id,
+                        status: "ACCEPTED",
+                        role: "CO_OWNER",
+                      },
+                    },
+                  },
+                ],
+              },
               select: { id: true },
             })
           ).map((o) => o.id)

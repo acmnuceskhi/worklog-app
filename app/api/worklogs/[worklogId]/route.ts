@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   getCurrentUser,
-  isOrganizationOwner,
+  isOrganizationOwnerOrCoOwner,
   isTeamOwner,
   isWorklogOwner,
 } from "@/lib/auth-utils";
@@ -58,16 +58,18 @@ export async function PATCH(
       return notFound("Worklog not found");
     }
 
-    const [isTeamOwnr, isOrgOwner, isOwnerOfWorklog] = await Promise.all([
+    const [isTeamOwnr, isOrgManager, isOwnerOfWorklog] = await Promise.all([
       isTeamOwner(user.id, worklog.teamId),
       worklog.team.organizationId
-        ? isOrganizationOwner(user.id, worklog.team.organizationId)
+        ? isOrganizationOwnerOrCoOwner(user.id, worklog.team.organizationId)
         : Promise.resolve(false),
       isWorklogOwner(user.id, worklog.id),
     ]);
 
-    if (hasDeadlineUpdate && !isTeamOwnr && !isOrgOwner) {
-      return forbidden("Only team or organization owners can edit deadlines");
+    if (hasDeadlineUpdate && !isTeamOwnr && !isOrgManager) {
+      return forbidden(
+        "Only team owners or organization owners/co-owners can edit deadlines",
+      );
     }
 
     if (hasContentUpdate && !isOwnerOfWorklog) {
