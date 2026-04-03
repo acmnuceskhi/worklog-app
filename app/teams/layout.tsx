@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Lobster_Two } from "next/font/google";
 import { Home, Users, UserCog, Menu, LogOut, Moon, Sun } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -14,12 +13,7 @@ import { TeamLeaderInvitationsPanel } from "@/components/team-leader-invitations
 import { OrganizationInvitationsPanel } from "@/components/organization-invitations-panel";
 import { LoadingState } from "@/components/states";
 import { PageHeader } from "@/components/ui/page-header";
-
-const lobsterTwo = Lobster_Two({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  display: "swap",
-});
+import { WorklogHomeLink } from "@/components/ui/worklog-home-link";
 
 export default function TeamsLayout({
   children,
@@ -140,11 +134,11 @@ export default function TeamsLayout({
           >
             <Menu />
           </Button>
-          <h1
-            className={`${lobsterTwo.className} text-2xl font-bold dark:text-white text-gray-900 tracking-tight`}
-          >
-            Worklog
-          </h1>
+          <WorklogHomeLink
+            className="pl-0"
+            textClassName="text-2xl font-bold tracking-tight"
+            iconSize={30}
+          />
         </div>
 
         <div className="flex gap-3 flex-shrink-0">

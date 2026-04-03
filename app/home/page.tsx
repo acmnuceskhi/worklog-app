@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Lobster_Two } from "next/font/google";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
@@ -54,17 +53,12 @@ const TeamCreationWizard = dynamic(
 );
 import { InvitationsPanel } from "@/components/invitations-panel";
 import { PageHeader } from "@/components/ui/page-header";
+import { WorklogHomeLink } from "@/components/ui/worklog-home-link";
 import { Pagination } from "@/components/ui/pagination";
 import { UrgentAlertZone } from "@/components/alerts/UrgentAlertZone";
 import { WorklogGridCard } from "@/components/worklog/WorklogGridCard";
 import { WorklogTable } from "@/components/worklog/WorklogTable";
 import { DeadlineRow } from "@/components/worklog/DeadlineRow";
-const lobster = Lobster_Two({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  display: "swap",
-});
-
 export default function DashboardPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -325,11 +319,11 @@ export default function DashboardPage() {
           >
             <Menu />
           </Button>
-          <h1
-            className={`${lobster.className} text-2xl font-bold dark:text-white text-gray-900 tracking-tight`}
-          >
-            Worklog
-          </h1>
+          <WorklogHomeLink
+            className="pl-0"
+            textClassName="text-2xl font-bold tracking-tight"
+            iconSize={30}
+          />
           <div className="hidden sm:flex items-center gap-2 dark:bg-white/10 bg-gray-100 border dark:border-white/10 border-gray-300 px-2.5 py-1.5 rounded-lg sm:w-56 md:w-70">
             <Search className="h-4 w-4 flex-shrink-0" />
             <input
@@ -453,7 +447,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className={`p-2.5 rounded-xl flex gap-2 cursor-pointer mb-2 items-center transition-colors ${
+                  className={`p-2.5 rounded-xl flex gap-2 cursor-pointer mb-2 items-center transition-colors w-full ${
                     isActive
                       ? "bg-gradient-to-r from-blue-500 to-cyan-500 text-white"
                       : "dark:hover:bg-white/5 hover:bg-gray-100"
@@ -470,10 +464,12 @@ export default function DashboardPage() {
                   aria-current={isActive ? "page" : undefined}
                   aria-label={ariaLabel}
                 >
-                  <span className="inline-flex items-center justify-center w-5">
+                  <span className="inline-flex items-center justify-center w-5 flex-shrink-0">
                     {item.icon}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {item.label}
+                  </span>
                   {item.count !== null && (
                     <span
                       className="ml-auto rounded-lg bg-[var(--color-primary)] px-1.5 py-0.5 text-xs font-semibold text-[var(--color-text-inverse)]"

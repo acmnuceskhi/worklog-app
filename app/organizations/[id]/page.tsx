@@ -382,7 +382,7 @@ export default function OrganizationDashboardPage({
   if (isOrgLoading) {
     return (
       <div className="min-h-screen">
-        <LoadingState fullPage text="Loading organization..." />
+        <LoadingState fullPage showBrand text="Loading organization..." />
       </div>
     );
   }
@@ -411,7 +411,6 @@ export default function OrganizationDashboardPage({
     <div className="min-h-screen p-3">
       {/* Top Navigation */}
       <PageHeader
-        title="Worklog"
         showThemeToggle
         navItems={[
           {

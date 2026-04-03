@@ -1,0 +1,26 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-labelledby="title" role="img">
+  <title id="title">Worklog Split-Level W App Icon</title>
+  <defs>
+    <linearGradient id="midGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1f64ef" />
+      <stop offset="55%" stop-color="#2f85ed" />
+      <stop offset="100%" stop-color="#44acef" />
+    </linearGradient>
+    <linearGradient id="bottomGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1553e6" />
+      <stop offset="60%" stop-color="#216ce8" />
+      <stop offset="100%" stop-color="#2b84ea" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="96" fill="#0f2148" />
+
+  <g transform="translate(16 56) scale(0.5)">
+    <path d="M112 154 L322 154 L348 228 L138 228 Z" fill="#f3f4f6" />
+    <path d="M396 204 L722 204 L694 276 L368 276 Z" fill="#f3f4f6" />
+    <path d="M700 154 L904 154 L866 228 L662 228 Z" fill="#49b6f2" />
+    <path d="M170 290 L790 290 L744 432 L124 432 Z" fill="url(#midGrad)" />
+    <path d="M220 466 L566 466 L474 624 L284 624 Z" fill="url(#bottomGrad)" />
+    <path d="M566 466 L846 466 L788 624 L628 624 Z" fill="url(#bottomGrad)" />
+  </g>
+</svg>

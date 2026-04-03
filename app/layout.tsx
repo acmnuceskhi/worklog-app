@@ -48,6 +48,17 @@ export const metadata: Metadata = {
     title: "Worklog — ACM Tech Operations",
     description: "Team worklog management for ACM Tech Operations.",
   },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      {
+        url: "/branding/worklog-split-level-w-icon.svg",
+        type: "image/svg+xml",
+      },
+    ],
+    shortcut: "/icon.svg",
+    apple: "/apple-icon.svg",
+  },
 };
 
 export const viewport: Viewport = {

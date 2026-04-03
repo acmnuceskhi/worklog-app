@@ -463,7 +463,7 @@ function TeamDetailsContent({
   /* ── Early returns ───────────────────────────────────────────────────── */
 
   if (isLoading || worklogsLoading)
-    return <LoadingState fullPage text="Loading team..." />;
+    return <LoadingState fullPage showBrand text="Loading team..." />;
 
   if (error) {
     return (
@@ -498,6 +498,7 @@ function TeamDetailsContent({
     <div className="space-y-6 p-6 max-w-6xl mx-auto">
       {/* Header */}
       <PageHeader
+        showBrand={false}
         title={typedTeam.name}
         description={
           <span>

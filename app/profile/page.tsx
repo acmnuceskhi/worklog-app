@@ -1,7 +1,6 @@
 "use client";
 
 import { useSharedSession } from "@/components/providers";
-import { Lobster_Two } from "next/font/google";
 import { signOut } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
@@ -21,12 +20,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, m } from "framer-motion";
 import { PageHeader } from "@/components/ui/page-header";
-
-const lobster = Lobster_Two({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  display: "swap",
-});
+import { WorklogHomeLink } from "@/components/ui/worklog-home-link";
 
 export default function ProfilePage() {
   const { data: session, status } = useSharedSession();
@@ -151,11 +145,11 @@ export default function ProfilePage() {
           >
             <Menu />
           </Button>
-          <h1
-            className={`${lobster.className} text-2xl font-bold dark:text-white text-gray-900 tracking-tight`}
-          >
-            Worklog
-          </h1>
+          <WorklogHomeLink
+            className="pl-0"
+            textClassName="text-2xl font-bold tracking-tight"
+            iconSize={30}
+          />
         </div>
 
         <div className="flex gap-3 flex-shrink-0">

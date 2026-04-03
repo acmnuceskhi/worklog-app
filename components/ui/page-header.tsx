@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Sun, Moon, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorklogHomeLink } from "@/components/ui/worklog-home-link";
 import { cn } from "@/lib/utils";
 import { useContentTheme } from "@/lib/hooks/use-content-theme";
 
@@ -40,6 +41,8 @@ interface PageHeaderProps {
   navItems?: NavItem[];
   /** Show a theme toggle button in the right section */
   showThemeToggle?: boolean;
+  /** Show the Worklog brand in structured mode */
+  showBrand?: boolean;
   /** Additional CSS classes appended to the nav element */
   className?: string;
 }
@@ -59,6 +62,7 @@ export function PageHeader({
   rightAction,
   navItems = [],
   showThemeToggle = false,
+  showBrand = true,
   className,
 }: PageHeaderProps) {
   const [contentTheme, setContentTheme] = useContentTheme();
@@ -90,7 +94,14 @@ export function PageHeader({
   return (
     <nav className={cn(HEADER_BASE_CLASSES, className)}>
       {/* Left Section: optional action + title */}
-      <div className="flex items-center gap-4 flex-shrink-0">
+      <div className="flex items-center gap-3 flex-shrink-0">
+        {showBrand ? (
+          <WorklogHomeLink
+            className="pl-0 pr-1"
+            textClassName="text-lg"
+            iconSize={24}
+          />
+        ) : null}
         {leftAction}
         <div className="flex flex-col gap-0.5">
           {title && (

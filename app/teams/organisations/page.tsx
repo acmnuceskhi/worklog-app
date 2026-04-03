@@ -97,6 +97,7 @@ export default function OrganisationsPage() {
           isRedirecting ? "Loading organization..." : "Loading organizations..."
         }
         fullPage
+        showBrand
       />
     );
   }

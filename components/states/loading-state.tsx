@@ -2,6 +2,7 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
+import { WorklogBrandMark } from "@/components/ui/worklog-home-link";
 
 /* ──────────────────────────────────────────────────────────────────
  * LoadingState
@@ -32,6 +33,8 @@ export interface LoadingStateProps {
   lines?: number;
   /** Centre vertically in the viewport */
   fullPage?: boolean;
+  /** Show Worklog branding above the loader */
+  showBrand?: boolean;
   /** Extra wrapper class names */
   className?: string;
 }
@@ -98,6 +101,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   text,
   lines = 3,
   fullPage = false,
+  showBrand = false,
   className,
 }) => (
   <div
@@ -107,6 +111,13 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
       className,
     )}
   >
+    {showBrand ? (
+      <WorklogBrandMark
+        iconSize={40}
+        className="gap-3"
+        textClassName="text-2xl font-semibold tracking-tight dark:text-white text-gray-900"
+      />
+    ) : null}
     {variant === "spinner" && <Spinner />}
     {variant === "pulse" && <Pulse />}
     {variant === "skeleton" && <SkeletonLines count={lines} />}

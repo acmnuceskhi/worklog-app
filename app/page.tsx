@@ -2,28 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Share_Tech_Mono } from "next/font/google"; // Techy font
 import { GoogleIcon } from "@/components/ui/brand-icons";
-// GitHub OAuth removed per requirements - Using Google OAuth (@nu.edu.pk only) instead
-// import { GithubIcon } from "@/components/ui/brand-icons";
 import { signIn } from "next-auth/react";
 import { useSharedSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
+import { WorklogBrandMark } from "@/components/ui/worklog-home-link";
 import { toast } from "sonner";
 import styles from "./page.module.css";
-
-const shareTechMono = Share_Tech_Mono({
-  weight: "400",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export default function Home() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSharedSession();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
@@ -59,14 +49,6 @@ export default function Home() {
           description:
             "Authentication failed. Please make sure you're using the correct university email.",
         },
-        EmailSignInError: {
-          title: "Sign In Failed",
-          description: "Could not sign in with the provided credentials.",
-        },
-        CredentialsSignin: {
-          title: "Invalid Credentials",
-          description: "Email or password is incorrect.",
-        },
         default: {
           title: "Authentication Error",
           description: "An error occurred during sign in. Please try again.",
@@ -88,27 +70,10 @@ export default function Home() {
     }
   }, [status, session, router]);
 
-  const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
-      toast.error("Missing Credentials", {
-        description: "Please enter both email and password to login.",
-        duration: 2500,
-      });
-      return;
-    }
-    setIsLoggingIn(true);
-    router.push("/home");
-  };
-
   const handleGoogleLogin = () => {
     setIsLoggingIn(true);
     signIn("google", { callbackUrl: "/home" });
   };
-
-  // GitHub OAuth removed per requirements
-  // const handleGithubLogin = () => {
-  //   signIn("github", { callbackUrl: "/home" });
-  // };
 
   // Prevent hydration mismatch by waiting for client mount
   if (!isMounted) {
@@ -124,9 +89,12 @@ export default function Home() {
   if (status === "loading" || isLoggingIn) {
     return (
       <div className={styles.redirectContainer}>
-        <div className={`${shareTechMono.className} ${styles.redirectBrand}`}>
-          WORKLOG<span className="caret">_</span>
-        </div>
+        <WorklogBrandMark
+          className={`${styles.brandMark} ${styles.redirectBrand}`}
+          iconSize={52}
+          textClassName={styles.redirectBrandText}
+          iconPriority
+        />
         <div className={styles.redirectSpinner} />
         <p className={styles.redirectText}>Signing in...</p>
       </div>
@@ -137,9 +105,12 @@ export default function Home() {
   if (status === "authenticated") {
     return (
       <div className={styles.redirectContainer}>
-        <div className={`${shareTechMono.className} ${styles.redirectBrand}`}>
-          WORKLOG<span className="caret">_</span>
-        </div>
+        <WorklogBrandMark
+          className={`${styles.brandMark} ${styles.redirectBrand}`}
+          iconSize={52}
+          textClassName={styles.redirectBrandText}
+          iconPriority
+        />
         <div className={styles.redirectSpinner} />
         <p className={styles.redirectText}>Redirecting...</p>
       </div>
@@ -155,49 +126,21 @@ export default function Home() {
       <div className={styles.innerContainer}>
         {/* LEFT SIDE */}
         <div className={styles.left}>
-          <div className={`${shareTechMono.className} ${styles.worklog}`}>
-            WORKLOG<span className="caret">_</span>
-          </div>
+          <WorklogBrandMark
+            className={`${styles.brandMark} ${styles.brandHero}`}
+            iconSize={92}
+            textClassName={styles.brandHeroText}
+            iconPriority
+          />
           <div className={styles.tagline}>Track your projects like a pro</div>
         </div>
 
         {/* RIGHT SIDE: LOGIN CARD */}
         <div className={styles.card}>
-          <input
-            id="login-email"
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={styles.input}
-            aria-label="Email"
-            autoComplete="email"
-          />
-          <input
-            id="login-password"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={styles.input}
-            aria-label="Password"
-            autoComplete="current-password"
-          />
-          <Button
-            onClick={handleLogin}
-            className={styles.loginButton}
-            disabled={isLoggingIn}
-            isLoading={isLoggingIn}
-            aria-label="Login to account"
-          >
-            Login
-          </Button>
-
-          <div className={styles.divider}>
-            <div className={styles.dividerLine}></div>
-            <span className={styles.dividerText}>or</span>
-            <div className={styles.dividerLine}></div>
-          </div>
+          <h1 className={styles.oauthTitle}>Continue with Google</h1>
+          <p className={styles.oauthSubtitle}>
+            Use your @nu.edu.pk or @isb.nu.edu.pk account
+          </p>
 
           <div className={styles.socialContainer}>
             <Button
@@ -211,18 +154,6 @@ export default function Home() {
               Google
             </Button>
           </div>
-          <p className={styles.domainHint}>
-            Requires @nu.edu.pk or @isb.nu.edu.pk
-          </p>
-          {/* GitHub OAuth removed per requirements - Using Google OAuth (@nu.edu.pk only) instead */}
-          {/* <Button
-              onClick={handleGithubLogin}
-              className={styles.socialButton}
-              aria-label="Sign in with GitHub"
-            >
-              <GithubIcon size={20} />
-              GitHub
-            </Button> */}
         </div>
       </div>
     </div>
