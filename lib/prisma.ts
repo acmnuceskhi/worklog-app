@@ -1,5 +1,6 @@
 import { PrismaClient } from "../app/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { prismaQueryInsights } from "@prisma/sqlcommenter-query-insights";
 
 // Warn if DATABASE_URL lacks SSL in production
 if (process.env.NODE_ENV === "production") {
@@ -19,6 +20,7 @@ const adapter = new PrismaPg({
 function createPrismaClient() {
   const client = new PrismaClient({
     adapter,
+    comments: [prismaQueryInsights()],
     log:
       process.env.NODE_ENV !== "production"
         ? [
