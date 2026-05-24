@@ -65,7 +65,7 @@ npm run build
 - Team and organization invite routes must normalize+dedupe email lists per request.
 - Existing `PENDING` invitations and already-equivalent `ACCEPTED` role invitations must be skipped (not re-sent) and surfaced as `skipped` outcomes.
 - If email sending fails after invitation upsert, routes must rollback invite state (or remove newly created row) so resends remain possible.
-- Team member counts shown in cards/stats should count accepted invitees only, with the owner added separately when showing total members.
+- Team member counts shown in cards/stats must count accepted invitees only, with the owner added separately when showing total members.
 
 ## Email Rules
 

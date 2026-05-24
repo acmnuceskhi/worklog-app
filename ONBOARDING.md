@@ -39,8 +39,8 @@ worklog-app/
 
 ### File Naming
 
-- **Pages**: `kebab-case/page.tsx` (e.g., `teams/lead/page.tsx`)
-- **Components**: `PascalCase.tsx` (e.g., `TeamCard.tsx`) or `kebab-case.tsx` for shadcn/ui
+- **Pages**: `kebab-case/page.tsx` (for example, `teams/lead/page.tsx`)
+- **Components**: `PascalCase.tsx` (for example, `TeamCard.tsx`) or `kebab-case.tsx` for shadcn/ui
 - **API routes**: `app/api/[route]/route.ts`
 - **Hooks**: `use-kebab-case.ts` in `lib/hooks/`
 

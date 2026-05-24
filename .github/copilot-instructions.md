@@ -263,7 +263,7 @@ enum ProgressStatus {
 
 - Google OAuth must stay restricted to `@nu.edu.pk` and `@isb.nu.edu.pk`.
 - Use `hd` plus the `signIn` callback for defense in depth.
-- GitHub OAuth is disabled by default and should remain that way unless explicitly re-enabled.
+- GitHub OAuth is disabled by default and must remain that way unless explicitly re-enabled.
 - Invitation payloads are array-based: `emails: string[]` for invite endpoints.
 - Organization invite payloads support `inviteType: LEADER | CO_OWNER`.
 - Only the original organization owner can send co-owner invites.
@@ -281,7 +281,7 @@ enum ProgressStatus {
 - Invitation accept/reject endpoints must require authenticated recipients and verify invitation ownership (`userId` match when present, otherwise normalized email match) before mutating status.
 - `EMAIL_LINK_BASE_URL` is the canonical override for email links.
 - Do not use localhost links in transactional emails.
-- `EMAIL_REPLY_TO` is intentionally removed and should not be reintroduced.
+- `EMAIL_REPLY_TO` is intentionally removed and must not be reintroduced.
 - Invitation templates should use the real inviter email, not fabricated mailto addresses.
 - Email templates must share the same visual language as the app: app palette, app spacing, clean typography, and consistent footer copy.
 
@@ -300,9 +300,9 @@ enum ProgressStatus {
 - All route `catch` blocks must call `handleApiError()` from `lib/api-utils.ts`.
 - Keep all `/api/*` responses `Cache-Control: no-store`.
 - Keep create mutations on the existing idempotency pattern where applicable.
-- Invitation APIs should return explicit processed counts and per-email outcome statuses (`sent`, `skipped`, `failed`) for UI consistency.
+- Invitation APIs must return explicit processed counts and per-email outcome statuses (`sent`, `skipped`, `failed`) for UI consistency.
 - Prefer `refetchQueries(specificKey)` over broad invalidation when fresh network data must be guaranteed immediately.
-- Invitation and worklog routes should fail closed on auth and validation errors.
+- Invitation and worklog routes must fail closed on auth and validation errors.
 - Team member counts used by UI cards/stats must represent accepted invitees only; add owner separately when rendering "total members".
 
 ## Prisma and Database Rules

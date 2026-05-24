@@ -2,7 +2,7 @@
 
 This directory contains the standardized email system for the Worklog App, providing consistent, accessible, and professional email templates across all invitation and notification systems.
 
-## 📁 Directory Structure
+## Directory Structure
 
 ```
 lib/email/
@@ -21,7 +21,7 @@ lib/validations/
 └── email-validations.ts # Email data validation schemas
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Sending a Team Invitation Email
 
@@ -72,7 +72,7 @@ const result = await emailService.sendDeadlineReminder({
 });
 ```
 
-## 🎨 Email Templates
+## Email Templates
 
 ### Team Invitation Email
 
@@ -92,7 +92,7 @@ const result = await emailService.sendDeadlineReminder({
 - **Features**: Priority-based styling, urgency indicators, progress links
 - **Customization**: Priority levels (low, medium, high, urgent)
 
-## 🛠️ Email Components
+## Email Components
 
 ### Layout Components
 
@@ -106,7 +106,7 @@ const result = await emailService.sendDeadlineReminder({
 - **EmailText**: Typography with size, weight, and color options
 - **EmailLink**: Accessible links with proper styling
 
-## 🔧 Configuration
+## Configuration
 
 ### Environment Variables
 
@@ -127,7 +127,7 @@ if (emailService.isConfigured()) {
 }
 ```
 
-## 📋 Validation
+## Validation
 
 All email data is validated using Zod schemas:
 
@@ -142,7 +142,7 @@ import {
 const validatedData = teamInvitationEmailSchema.parse(emailData);
 ```
 
-## 🧪 Testing
+## Testing
 
 ### Email Template Testing
 
@@ -164,7 +164,7 @@ const mockEmailService = {
 };
 ```
 
-## 📊 Email Analytics
+## Email Analytics
 
 Track email delivery and engagement:
 
@@ -178,7 +178,7 @@ if (result.success) {
 }
 ```
 
-## 🎯 Best Practices
+## Best Practices
 
 ### Design Principles
 
@@ -201,7 +201,7 @@ if (result.success) {
 - **Action-Oriented**: Clear calls-to-action
 - **Personalization**: Use recipient names when available
 
-## 🔄 Migration Guide
+## Migration Guide
 
 ### From Legacy Templates
 
@@ -220,7 +220,7 @@ if (result.success) {
 - [ ] Test responsive design
 - [ ] Validate accessibility compliance
 
-## 🚨 Error Handling
+## Error Handling
 
 ```typescript
 try {
@@ -236,7 +236,7 @@ try {
 }
 ```
 
-## 📈 Future Enhancements
+## Future Enhancements
 
 - **A/B Testing**: Subject line and content optimization
 - **Template Variables**: Dynamic content insertion
