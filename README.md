@@ -43,6 +43,16 @@ The application is built using modern web technologies with a focus on type safe
    # Configure DATABASE_URL, AUTH_SECRET (Google OAuth), and AUTH_TRUST_HOST=true (for local prod testing)
    ```
 
+   **Database Connection**: The application uses only `DATABASE_URL` (direct PostgreSQL connection). Prisma Accelerate (`prisma+postgres://...`) was initially tried but caused runtime OAuth errors (`AdapterError` on `account.findUnique`). Accelerate does not fully support all Prisma Client methods required by NextAuth.js.
+
+   **Therefore, use a direct connection string (starting with `postgres://` or `postgresql://`) for `DATABASE_URL`.** Example:
+
+   ```
+   DATABASE_URL="postgresql://user:password@host:5432/database?schema=public"
+   ```
+
+   `DIRECT_URL` is defined in `.env.example` for documentation purposes but is not referenced in the code. This is because Prisma 7 with a direct PostgreSQL connection works with a single URL (`DATABASE_URL`).
+
 3. **Run database migrations & seed**:
 
    ```bash
@@ -63,7 +73,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 Comprehensive documentation is available to help you understand the codebase, set up the development environment, and integrate with the API.
 
 - **[api-documentation.md](./api-documentation.md)** - Complete API reference
-- **[onboarding.md](./onboarding.md)** - Repository navigation and file organization
+- **[ONBOARDING.md](./ONBOARDING.md)** - Repository navigation and file organization
 - **[.github/copilot-instructions.md](./.github/copilot-instructions.md)** - AI coding guidelines
 - **[STATUS.md](./STATUS.md)** - Project completion and deployment status
 
