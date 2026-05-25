@@ -28,4 +28,23 @@ If you fork or restart development:
 - Idempotency keys are cleaned up by a scheduled cron job (still active).
 - The API has no rate limiting – this was not needed for the intended academic use case.
 
+## Performance & Database Limitations
+
+The application functions correctly, but some Prisma queries exhibit suboptimal patterns that could impact database usage under heavy load:
+
+- **N+1 query patterns** in certain list endpoints (e.g., fetching organizations/teams with nested counts and member details)
+- **Over-fetching** in some worklog retrieval queries (selecting full rows where partial fields would suffice)
+- **Lack of query batching** for related data fetches (could benefit from `findMany` with `include` or `select` optimizations)
+- **Missing composite indexes** for some frequently filtered column combinations
+
+**Impact**: With many active users, these inefficiencies could cause database request counts to exceed free tier quotas (e.g., Prisma Postgres limits). For small-to-moderate usage, the current implementation is adequate.
+
+**Potential improvements** (if development resumes):
+- Rewrite list queries to use nested `select` and avoid N+1 patterns
+- Add query result caching where appropriate (TanStack Query already handles client-side caching)
+- Audit and add composite indexes for hot query paths
+- Use Prisma's query logging to identify additional bottlenecks
+
+**Status**: No performance work is planned. The project is archived and documented for transparency.
+
 For full setup instructions, see [`README.md`](./README.md).
